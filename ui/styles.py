@@ -239,15 +239,65 @@ def inject_global_styles(theme_mode: str = "dark") -> None:
         line-height: 1.25;
     }}
 
-    /* Page Header & Breadcrumb */
+    /* Page Header & Top SaaS Bar */
+    .rs-topbar {{
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.9rem;
+        background: linear-gradient(135deg, var(--rs-bg-elevated), rgba(139, 92, 246, 0.06));
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border: 1px solid var(--rs-border);
+        border-radius: 18px;
+        padding: 1.15rem 1.4rem;
+        margin-bottom: 1.45rem;
+        box-shadow: var(--rs-shadow);
+        animation: rsFadeSlideUp 0.32s ease-out;
+    }}
+    .rs-topbar-brand {{
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        font-size: 0.76rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--rs-cyan);
+        margin-bottom: 0.32rem;
+    }}
+    .rs-model-pill {{
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.46rem 0.88rem;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        border: 1px solid var(--rs-border);
+        background: var(--rs-bg-secondary);
+        color: var(--rs-text);
+        white-space: nowrap;
+    }}
+    .rs-model-pill-ready {{
+        border-color: rgba(34, 197, 94, 0.38);
+        background: rgba(34, 197, 94, 0.10);
+        color: var(--rs-positive);
+    }}
+    .rs-model-pill-idle {{
+        border-color: rgba(148, 163, 184, 0.28);
+        background: rgba(148, 163, 184, 0.08);
+        color: var(--rs-text-sec);
+    }}
     .rs-page-header {{
         margin-bottom: 1.4rem;
         animation: rsFadeSlideUp 0.35s ease-out;
     }}
     .rs-breadcrumb {{
-        font-size: 0.78rem;
+        font-size: 0.76rem;
         color: var(--rs-text-muted);
-        margin-bottom: 0.35rem;
+        margin-bottom: 0.28rem;
         display: flex;
         align-items: center;
         gap: 0.4rem;
@@ -258,7 +308,7 @@ def inject_global_styles(theme_mode: str = "dark") -> None:
         font-weight: 600;
     }}
     .rs-page-title {{
-        font-size: clamp(1.55rem, 2.4vw, 2.05rem);
+        font-size: clamp(1.45rem, 2.3vw, 1.95rem);
         font-weight: 800;
         letter-spacing: -0.025em;
         color: var(--rs-text);
@@ -266,10 +316,25 @@ def inject_global_styles(theme_mode: str = "dark") -> None:
         line-height: 1.2;
     }}
     .rs-page-subtitle {{
-        font-size: 0.96rem;
+        font-size: 0.92rem;
         color: var(--rs-text-sec);
-        margin-top: 0.32rem;
+        margin-top: 0.28rem;
         margin-bottom: 0;
+    }}
+
+    /* Glass Chart Containers */
+    [data-testid="stPlotlyChart"] {{
+        background: var(--rs-bg-elevated);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid var(--rs-border);
+        border-radius: 16px;
+        padding: 0.55rem 0.65rem;
+        box-shadow: var(--rs-shadow);
+        transition: border-color 0.22s ease;
+    }}
+    [data-testid="stPlotlyChart"]:hover {{
+        border-color: var(--rs-border-strong);
     }}
 
     /* Glass Cards & KPI Cards */

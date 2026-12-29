@@ -108,8 +108,9 @@ class ModelManager:
         self.metrics = None
         self.load_error = None
 
-        # 1. Load saved evaluation metrics if present
+        # 1. Load saved evaluation metrics if present (supports src/evaluation.py & models/)
         for metrics_candidate in [
+            PROJECT_ROOT / "outputs" / "reports" / "evaluation_metrics.json",
             self.models_dir / "metrics.json",
             PROJECT_ROOT / "metrics.json",
         ]:

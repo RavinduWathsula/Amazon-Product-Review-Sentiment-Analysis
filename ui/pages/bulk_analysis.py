@@ -29,9 +29,9 @@ def render_bulk_analysis_page(
     t = get_theme_tokens(theme_mode)
 
     render_page_header(
-        title="Bulk Review Analysis",
+        title="Bulk Analysis",
         subtitle="Upload a CSV file of customer reviews to classify sentiment at scale and export results.",
-        breadcrumb=["ReviewSense AI", "Bulk Review Analysis"],
+        breadcrumb=["ReviewSense AI", "Bulk Analysis"],
     )
 
     if not model_manager.is_ready:

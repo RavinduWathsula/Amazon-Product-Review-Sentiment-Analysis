@@ -36,8 +36,8 @@ STOPWORDS = frozenset(
 )
 
 TEXT_COLUMN_CANDIDATES = [
-    "review_text", "reviewtext", "reviews.text", "text", "review",
-    "content", "body", "comment", "comments", "feedback", "summary",
+    "original_review", "review_text", "reviewtext", "reviews.text", "text", "review",
+    "cleaned_review", "content", "body", "comment", "comments", "feedback", "summary",
     "verified_reviews", "review_body", "message",
 ]
 

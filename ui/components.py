@@ -13,7 +13,7 @@ from ui.styles import get_theme_tokens
 NAV_ITEMS: List[Tuple[str, str, str]] = [
     ("Overview", "overview", "Overview"),
     ("AI Review Analyzer", "sparkles", "AI Review Analyzer"),
-    ("Bulk Review Analysis", "upload", "Bulk Review Analysis"),
+    ("Bulk Analysis", "upload", "Bulk Analysis"),
     ("Sentiment Explorer", "search", "Sentiment Explorer"),
     ("Model Performance", "gauge", "Model Performance"),
     ("Business Insights", "lightbulb", "Business Insights"),
@@ -23,7 +23,7 @@ NAV_ITEMS: List[Tuple[str, str, str]] = [
 NAV_LABELS_WITH_ICONS: Dict[str, str] = {
     "Overview": "Overview",
     "AI Review Analyzer": "AI Review Analyzer",
-    "Bulk Review Analysis": "Bulk Review Analysis",
+    "Bulk Analysis": "Bulk Analysis",
     "Sentiment Explorer": "Sentiment Explorer",
     "Model Performance": "Model Performance",
     "Business Insights": "Business Insights",
@@ -140,8 +140,14 @@ def render_page_header(
     title: str,
     subtitle: str,
     breadcrumb: Optional[List[str]] = None,
+    model_ready: Optional[bool] = None,
+    model_name: Optional[str] = None,
 ) -> None:
-    """Render a clean SaaS page header with optional breadcrumb navigation."""
+    """Render a polished SaaS top header with ReviewSense AI logo text, title, description, and model status."""
+    status_state = st.session_state.get("rs_model_status", {})
+    is_ready = status_state.get("ready", False) if model_ready is None else model_ready
+    active_model = status_state.get("name", "Not Loaded") if model_name is None else model_name
+
     crumb_html = ""
     if breadcrumb:
         parts = []
@@ -153,12 +159,24 @@ def render_page_header(
                 parts.append(f"<span>{safe_item}</span>")
         crumb_html = f'<div class="rs-breadcrumb">{" / ".join(parts)}</div>'
 
+    pill_cls = "rs-model-pill-ready" if is_ready else "rs-model-pill-idle"
+    dot_color = "#22C55E" if is_ready else "#F59E0B"
+    pill_text = f"Model Active · {html.escape(str(active_model))}" if is_ready else "Model Status · Not Loaded"
+    logo_svg = render_icon("logo", size=20)
+
     st.markdown(
         f"""
-        <div class="rs-page-header">
-            {crumb_html}
-            <h1 class="rs-page-title">{html.escape(title)}</h1>
-            <p class="rs-page-subtitle">{html.escape(subtitle)}</p>
+        <div class="rs-topbar">
+            <div>
+                <div class="rs-topbar-brand">{logo_svg}<span>ReviewSense AI</span></div>
+                {crumb_html}
+                <h1 class="rs-page-title">{html.escape(title)}</h1>
+                <p class="rs-page-subtitle">{html.escape(subtitle)}</p>
+            </div>
+            <div class="rs-model-pill {pill_cls}">
+                <span class="rs-dot" style="background:{dot_color};margin-right:0;"></span>
+                <span>{pill_text}</span>
+            </div>
         </div>
         """,
         unsafe_allow_html=True,

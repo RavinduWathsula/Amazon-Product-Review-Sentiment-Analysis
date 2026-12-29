@@ -15,11 +15,16 @@ DATA_DIR = PROJECT_ROOT / "data"
 
 
 def discover_dataset_files(data_dir: Path = DATA_DIR) -> List[Path]:
-    """Find CSV dataset files in data/ or the workspace root."""
+    """Find CSV dataset files, prioritizing data/processed/cleaned_reviews.csv."""
     files: List[Path] = []
-    for folder in (Path(data_dir), PROJECT_ROOT):
+    processed_csv = Path(data_dir) / "processed" / "cleaned_reviews.csv"
+    if processed_csv.exists():
+        files.append(processed_csv)
+    for folder in (Path(data_dir) / "processed", Path(data_dir), PROJECT_ROOT):
         if folder.exists():
-            files.extend(sorted(folder.glob("*.csv")))
+            for csv_file in sorted(folder.glob("*.csv")):
+                if csv_file not in files:
+                    files.append(csv_file)
     return files
 
 

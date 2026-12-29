@@ -78,6 +78,12 @@ def main() -> None:
     dataset_ready = df is not None and not df.empty
     dataset_count = len(df) if dataset_ready else 0
 
+    # Expose live model status for the global top header indicator
+    st.session_state["rs_model_status"] = {
+        "ready": model_manager.is_ready,
+        "name": model_manager.model_name,
+    }
+
     # Inject current theme styles before rendering sidebar & main content
     inject_global_styles(st.session_state["theme_mode"])
 
@@ -107,39 +113,45 @@ def main() -> None:
     page = st.session_state["active_page"]
     theme_mode = st.session_state["theme_mode"]
 
-    if page == "Overview":
-        render_overview_page(
-            df=df,
-            model_manager=model_manager,
-            activity_log=st.session_state["activity_log"],
-            theme_mode=theme_mode,
+    try:
+        if page == "Overview":
+            render_overview_page(
+                df=df,
+                model_manager=model_manager,
+                activity_log=st.session_state["activity_log"],
+                theme_mode=theme_mode,
+            )
+        elif page == "AI Review Analyzer":
+            render_analyzer_page(
+                model_manager=model_manager,
+                on_record_activity=_record_activity,
+                theme_mode=theme_mode,
+            )
+        elif page == "Bulk Analysis":
+            render_bulk_analysis_page(
+                model_manager=model_manager,
+                on_record_activity=_record_activity,
+                theme_mode=theme_mode,
+            )
+        elif page == "Sentiment Explorer":
+            render_explorer_page(df=df)
+        elif page == "Model Performance":
+            render_model_performance_page(
+                model_manager=model_manager,
+                df=df,
+                on_model_updated=_refresh_artifacts,
+                on_record_activity=_record_activity,
+                theme_mode=theme_mode,
+            )
+        elif page == "Business Insights":
+            render_business_insights_page(df=df, theme_mode=theme_mode)
+        elif page == "About Project":
+            render_about_page()
+    except Exception as exc:
+        st.error(
+            f"An unexpected error occurred while rendering '{page}': {exc}. "
+            "Verify your dataset and model artifacts or switch to another view."
         )
-    elif page == "AI Review Analyzer":
-        render_analyzer_page(
-            model_manager=model_manager,
-            on_record_activity=_record_activity,
-            theme_mode=theme_mode,
-        )
-    elif page == "Bulk Review Analysis":
-        render_bulk_analysis_page(
-            model_manager=model_manager,
-            on_record_activity=_record_activity,
-            theme_mode=theme_mode,
-        )
-    elif page == "Sentiment Explorer":
-        render_explorer_page(df=df)
-    elif page == "Model Performance":
-        render_model_performance_page(
-            model_manager=model_manager,
-            df=df,
-            on_model_updated=_refresh_artifacts,
-            on_record_activity=_record_activity,
-            theme_mode=theme_mode,
-        )
-    elif page == "Business Insights":
-        render_business_insights_page(df=df, theme_mode=theme_mode)
-    elif page == "About Project":
-        render_about_page()
 
 
 if __name__ == "__main__":
