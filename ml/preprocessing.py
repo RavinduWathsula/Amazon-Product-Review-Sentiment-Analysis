@@ -193,7 +193,7 @@ def prepare_dataframe(
             # Amazon datasets often store Unix epoch seconds in 'Time'
             work["review_date"] = pd.to_datetime(raw_dates, unit="s", errors="coerce")
         else:
-            work["review_date"] = pd.to_datetime(raw_dates, errors="coerce")
+            work["review_date"] = pd.to_datetime(raw_dates, format="mixed", errors="coerce")
     else:
         work["review_date"] = pd.NaT
 

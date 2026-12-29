@@ -1,0 +1,82 @@
+{
+  "model_name": "LogisticRegression",
+  "evaluated_at": "2026-12-29T12:01:33.772996+00:00",
+  "test_samples": 427,
+  "labels": [
+    "Negative",
+    "Positive"
+  ],
+  "accuracy": 0.9110070257611241,
+  "precision": 0.9578947368421052,
+  "recall": 0.9430051813471503,
+  "f1_score": 0.9503916449086162,
+  "confusion_matrix": [
+    [
+      25,
+      16
+    ],
+    [
+      22,
+      364
+    ]
+  ],
+  "classification_report": {
+    "Negative": {
+      "precision": 0.5319148936170213,
+      "recall": 0.6097560975609756,
+      "f1-score": 0.5681818181818182,
+      "support": 41.0
+    },
+    "Positive": {
+      "precision": 0.9578947368421052,
+      "recall": 0.9430051813471503,
+      "f1-score": 0.9503916449086162,
+      "support": 386.0
+    },
+    "accuracy": 0.9110070257611241,
+    "macro avg": {
+      "precision": 0.7449048152295632,
+      "recall": 0.7763806394540629,
+      "f1-score": 0.7592867315452172,
+      "support": 427.0
+    },
+    "weighted avg": {
+      "precision": 0.9169926910055047,
+      "recall": 0.9110070257611241,
+      "f1-score": 0.9136923407029987,
+      "support": 427.0
+    }
+  },
+  "warnings": [],
+  "report_json_path": "E:\\Projects\\Internship\\Task 03\\outputs\\reports\\evaluation_metrics.json",
+  "report_txt_path": "E:\\Projects\\Internship\\Task 03\\outputs\\reports\\classification_report.txt",
+  "confusion_matrix_chart_path": "E:\\Projects\\Internship\\Task 03\\outputs\\charts\\confusion_matrix.png",
+  "total_samples": 2131,
+  "train_samples": 1704,
+  "train_ratio": 79.96,
+  "test_ratio": 20.04,
+  "vocabulary_size": 6595,
+  "tfidf_info": {
+    "vocabulary_size": 6595,
+    "ngram_range": [
+      1,
+      2
+    ],
+    "max_features": 15000,
+    "min_df": 2,
+    "max_df": 0.95,
+    "sublinear_tf": true
+  },
+  "logistic_regression_info": {
+    "algorithm": "LogisticRegression",
+    "solver": "lbfgs",
+    "max_iter": 1000,
+    "C": 1.0,
+    "class_weight": "balanced",
+    "random_state": 42,
+    "n_iter": [
+      17
+    ],
+    "training_time_sec": 0.168
+  }
+}

@@ -83,158 +83,162 @@ def render_bulk_analysis_page(
         help="Supported format: .csv with at least one text review column.",
     )
 
-    if uploaded is None:
-        render_empty_state(
-            title="No CSV File Uploaded Yet",
-            description=(
-                "Drop an Amazon reviews CSV file above to validate columns, preview records, "
-                "select the review text column, run batch predictions with the trained pipeline, "
-                "and download the labeled CSV."
-            ),
-            icon_name="upload",
-            hint="Supported columns: e.g., review_text, reviewText, Text, review, or comment",
-        )
-        return
-
-    raw_df, read_error = _read_uploaded_csv(uploaded)
-    if read_error:
-        st.error(read_error)
-        return
-    if raw_df is None or raw_df.empty or len(raw_df.columns) == 0:
-        st.error("The uploaded CSV file contains 0 rows. Please upload a file with review records.")
-        return
-
-    all_columns = list(raw_df.columns)
-    text_like_cols = [
-        c for c in all_columns
-        if pd.api.types.is_string_dtype(raw_df[c]) or raw_df[c].dtype == "object"
-    ]
-    if not text_like_cols:
-        st.error(
-            f"No text columns were detected in '{uploaded.name}'. "
-            f"Available columns: {all_columns}. Please upload a CSV containing customer review text."
-        )
-        return
-
-    detected = detect_columns(raw_df)
-    default_col = detected["text"] if detected["text"] in all_columns else text_like_cols[0]
-    default_idx = all_columns.index(default_col)
-
-    col_sel, col_info = st.columns([1.25, 1.75], gap="medium")
-    with col_sel:
-        selected_text_col = st.selectbox(
-            "Select review text column",
-            options=all_columns,
-            index=default_idx,
-            help="Choose the column containing raw customer review text.",
-        )
-
-    is_valid_text_col = (
-        pd.api.types.is_string_dtype(raw_df[selected_text_col])
-        or raw_df[selected_text_col].dtype == "object"
-    )
-    non_empty_rows = int(raw_df[selected_text_col].dropna().astype(str).str.strip().ne("").sum())
-    missing_rows = int(len(raw_df) - non_empty_rows)
-
-    with col_info:
-        st.markdown(
-            f"""
-            <div class="rs-card" style="padding:0.85rem 1rem;margin-top:0.35rem;">
-                <div style="font-size:0.82rem;color:var(--rs-text-sec);line-height:1.6;">
-                    <strong>File:</strong> {html.escape(uploaded.name)} &nbsp;·&nbsp;
-                    <strong>Rows:</strong> {len(raw_df):,} &nbsp;·&nbsp;
-                    <strong>Valid reviews:</strong> {non_empty_rows:,} &nbsp;·&nbsp;
-                    <strong>Missing/blank:</strong> {missing_rows:,}
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-
-    if not is_valid_text_col:
-        st.warning(
-            f"Column '{selected_text_col}' appears to be numeric ({raw_df[selected_text_col].dtype}), "
-            "not customer review text. Please select a valid text column before analyzing."
-        )
-    elif non_empty_rows == 0:
-        st.error(
-            f"Column '{selected_text_col}' contains only missing or blank values. "
-            "Select another column containing customer reviews."
-        )
-
-    render_section_heading("Dataset Preview", "First 10 rows of the uploaded file", "database")
-    st.dataframe(raw_df.head(10), use_container_width=True, hide_index=True)
-
-    st.markdown('<div style="height:0.5rem;"></div>', unsafe_allow_html=True)
-    if st.button(
-        "Analyze Reviews",
-        type="primary",
-        disabled=(not is_valid_text_col or non_empty_rows == 0),
-    ):
-        work_df = raw_df.copy().reset_index(drop=True)
-        texts = work_df[selected_text_col].tolist()
-        total = len(texts)
-        batch_size = 500
-        chunks = []
-
-        progress = st.progress(0, text="Loading trained sentiment pipeline...")
-        active_model_path = model_manager.model_path or DEFAULT_MODEL_PATH
-
-        try:
-            for start in range(0, total, batch_size):
-                end = min(start + batch_size, total)
-                batch_preds = predict_multiple_reviews(
-                    texts[start:end],
-                    pipeline=model_manager.pipeline,
-                    model_path=active_model_path,
-                    return_dataframe=True,
-                )
-                chunks.append(batch_preds)
-                pct = int(end / total * 100)
-                progress.progress(pct, text=f"Classifying reviews ({end:,} / {total:,})...")
-
-            preds_df = pd.concat(chunks, ignore_index=True)
-
-            # Preserve all original columns plus standardized original_review & predictions
-            result_df = work_df.copy()
-            if "original_review" not in result_df.columns:
-                result_df["original_review"] = preds_df["original_review"]
-            result_df["predicted_sentiment"] = preds_df["predicted_sentiment"]
-            result_df["confidence"] = preds_df["confidence"]
-            result_df["positive_probability"] = preds_df["positive_probability"]
-            result_df["negative_probability"] = preds_df["negative_probability"]
-            result_df["status"] = preds_df["status"]
-
-            st.session_state["bulk_results_df"] = result_df
-            st.session_state["bulk_source_name"] = uploaded.name
-            progress.empty()
-
-            pos_n = int((result_df["predicted_sentiment"] == "Positive").sum())
-            neg_n = int((result_df["predicted_sentiment"] == "Negative").sum())
-            skipped_n = int((result_df["status"] != "ok").sum())
-
-            on_record_activity(
-                {
-                    "title": f"Bulk Analysis: {uploaded.name}",
-                    "detail": (
-                        f"{pos_n + neg_n:,} classified ({pos_n:,} Positive, {neg_n:,} Negative"
-                        + (f", {skipped_n:,} empty skipped)" if skipped_n else ")")
-                    ),
-                    "sentiment": "Positive" if pos_n >= neg_n else "Negative",
-                    "count": pos_n + neg_n,
-                    "timestamp": datetime.now().strftime("%H:%M:%S"),
-                }
-            )
-            st.toast(f"Analyzed {pos_n + neg_n:,} reviews successfully!")
-        except FileNotFoundError as exc:
-            progress.empty()
-            st.error(f"Saved model not found: {exc}")
-        except Exception as exc:
-            progress.empty()
-            st.error(f"Batch analysis failed: {exc}")
-
-    # Display persisted bulk results
     res_df: Optional[pd.DataFrame] = st.session_state.get("bulk_results_df")
+
+    if uploaded is None:
+        if res_df is None or res_df.empty:
+            render_empty_state(
+                title="No CSV File Uploaded Yet",
+                description=(
+                    "Drop an Amazon reviews CSV file above to validate columns, preview records, "
+                    "select the review text column, run batch predictions with the trained pipeline, "
+                    "and download the labeled CSV."
+                ),
+                icon_name="upload",
+                hint="Supported columns: e.g., review_text, reviewText, Text, review, or comment",
+            )
+            return
+    else:
+        raw_df, read_error = _read_uploaded_csv(uploaded)
+        if read_error:
+            st.error(read_error)
+            return
+        if raw_df is None or raw_df.empty or len(raw_df.columns) == 0:
+            st.error("The uploaded CSV file contains 0 rows. Please upload a file with review records.")
+            return
+
+        all_columns = list(raw_df.columns)
+        text_like_cols = [
+            c for c in all_columns
+            if pd.api.types.is_string_dtype(raw_df[c]) or raw_df[c].dtype == "object"
+        ]
+        if not text_like_cols:
+            st.error(
+                f"No text columns were detected in '{uploaded.name}'. "
+                f"Available columns: {all_columns}. Please upload a CSV containing customer review text."
+            )
+            return
+
+        detected = detect_columns(raw_df)
+        default_col = detected["text"] if detected["text"] in all_columns else text_like_cols[0]
+        default_idx = all_columns.index(default_col)
+
+        col_sel, col_info = st.columns([1.25, 1.75], gap="medium")
+        with col_sel:
+            selected_text_col = st.selectbox(
+                "Select review text column",
+                options=all_columns,
+                index=default_idx,
+                help="Choose the column containing raw customer review text.",
+            )
+
+        is_valid_text_col = (
+            pd.api.types.is_string_dtype(raw_df[selected_text_col])
+            or raw_df[selected_text_col].dtype == "object"
+        )
+        non_empty_rows = int(raw_df[selected_text_col].dropna().astype(str).str.strip().ne("").sum())
+        missing_rows = int(len(raw_df) - non_empty_rows)
+
+        with col_info:
+            st.markdown(
+                f"""
+                <div class="rs-card" style="padding:0.85rem 1rem;margin-top:0.35rem;">
+                    <div style="font-size:0.82rem;color:var(--rs-text-sec);line-height:1.6;">
+                        <strong>File:</strong> {html.escape(uploaded.name)} &nbsp;·&nbsp;
+                        <strong>Rows:</strong> {len(raw_df):,} &nbsp;·&nbsp;
+                        <strong>Valid reviews:</strong> {non_empty_rows:,} &nbsp;·&nbsp;
+                        <strong>Missing/blank:</strong> {missing_rows:,}
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+        if not is_valid_text_col:
+            st.warning(
+                f"Column '{selected_text_col}' appears to be numeric ({raw_df[selected_text_col].dtype}), "
+                "not customer review text. Please select a valid text column before analyzing."
+            )
+        elif non_empty_rows == 0:
+            st.error(
+                f"Column '{selected_text_col}' contains only missing or blank values. "
+                "Select another column containing customer reviews."
+            )
+
+        render_section_heading("Dataset Preview", "First 10 rows of the uploaded file", "database")
+        st.dataframe(raw_df.head(10), use_container_width=True, hide_index=True)
+
+        st.markdown('<div style="height:0.5rem;"></div>', unsafe_allow_html=True)
+        if st.button(
+            "Analyze Reviews",
+            type="primary",
+            disabled=(not is_valid_text_col or non_empty_rows == 0),
+        ):
+            work_df = raw_df.copy().reset_index(drop=True)
+            texts = work_df[selected_text_col].tolist()
+            total = len(texts)
+            batch_size = 500
+            chunks = []
+
+            progress = st.progress(0, text="Loading trained sentiment pipeline...")
+            active_model_path = model_manager.model_path or DEFAULT_MODEL_PATH
+
+            try:
+                for start in range(0, total, batch_size):
+                    end = min(start + batch_size, total)
+                    batch_preds = predict_multiple_reviews(
+                        texts[start:end],
+                        pipeline=model_manager.pipeline,
+                        model_path=active_model_path,
+                        return_dataframe=True,
+                    )
+                    chunks.append(batch_preds)
+                    pct = int(end / total * 100)
+                    progress.progress(pct, text=f"Classifying reviews ({end:,} / {total:,})...")
+
+                preds_df = pd.concat(chunks, ignore_index=True)
+
+                # Preserve all original columns plus standardized original_review & predictions
+                result_df = work_df.copy()
+                if "original_review" not in result_df.columns:
+                    result_df["original_review"] = preds_df["original_review"]
+                result_df["predicted_sentiment"] = preds_df["predicted_sentiment"]
+                result_df["confidence"] = preds_df["confidence"]
+                result_df["positive_probability"] = preds_df["positive_probability"]
+                result_df["negative_probability"] = preds_df["negative_probability"]
+                result_df["status"] = preds_df["status"]
+
+                st.session_state["bulk_results_df"] = result_df
+                st.session_state["bulk_source_name"] = uploaded.name
+                res_df = result_df
+                progress.empty()
+
+                pos_n = int((result_df["predicted_sentiment"] == "Positive").sum())
+                neg_n = int((result_df["predicted_sentiment"] == "Negative").sum())
+                skipped_n = int((result_df["status"] != "ok").sum())
+
+                on_record_activity(
+                    {
+                        "title": f"Bulk Analysis: {uploaded.name}",
+                        "detail": (
+                            f"{pos_n + neg_n:,} classified ({pos_n:,} Positive, {neg_n:,} Negative"
+                            + (f", {skipped_n:,} empty skipped)" if skipped_n else ")")
+                        ),
+                        "sentiment": "Positive" if pos_n >= neg_n else "Negative",
+                        "count": pos_n + neg_n,
+                        "timestamp": datetime.now().strftime("%H:%M:%S"),
+                    }
+                )
+                st.toast(f"Analyzed {pos_n + neg_n:,} reviews successfully!")
+            except FileNotFoundError as exc:
+                progress.empty()
+                st.error(f"Saved model not found: {exc}")
+            except Exception as exc:
+                progress.empty()
+                st.error(f"Batch analysis failed: {exc}")
+
+    # Display persisted bulk results (remains accessible even after navigating away)
+    res_df = st.session_state.get("bulk_results_df")
     if res_df is not None and not res_df.empty:
         st.markdown('<div style="height:0.85rem;"></div>', unsafe_allow_html=True)
         total_n = len(res_df)

@@ -108,13 +108,25 @@ def render_analyzer_page(
         "sparkles",
     )
 
+    def _load_example(sample: str) -> None:
+        st.session_state["analyzer_text"] = sample
+        st.session_state["analyzer_last_result"] = None
+
+    def _clear_analyzer() -> None:
+        st.session_state["analyzer_text"] = ""
+        st.session_state["analyzer_last_result"] = None
+
     ex_cols = st.columns(len(EXAMPLE_REVIEWS), gap="small")
     for col, (label, sample_text) in zip(ex_cols, EXAMPLE_REVIEWS.items()):
         with col:
-            if st.button(label, key=f"ex_{label}", type="secondary", use_container_width=True):
-                st.session_state["analyzer_text"] = sample_text
-                st.session_state["analyzer_last_result"] = None
-                st.rerun()
+            st.button(
+                label,
+                key=f"ex_{label}",
+                type="secondary",
+                use_container_width=True,
+                on_click=_load_example,
+                args=(sample_text,),
+            )
 
     review_text = st.text_area(
         "Review text",
@@ -156,10 +168,12 @@ def render_analyzer_page(
             disabled=not model_manager.is_ready,
         )
     with btn_clear:
-        if st.button("Clear", type="secondary", use_container_width=True):
-            st.session_state["analyzer_text"] = ""
-            st.session_state["analyzer_last_result"] = None
-            st.rerun()
+        st.button(
+            "Clear",
+            type="secondary",
+            use_container_width=True,
+            on_click=_clear_analyzer,
+        )
 
     if analyze_clicked:
         if not review_text.strip():

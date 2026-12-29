@@ -36,9 +36,9 @@ def render_about_page() -> None:
                     real-dataset business insights.
                 </p>
                 <p style="margin-bottom:0;">
-                    All machine learning modules live in an isolated, reusable Python package
-                    (<code>ml/</code>), cleanly separated from the Streamlit presentation layer
-                    (<code>ui/</code>).
+                    All machine learning pipeline stages live in modular, reusable Python modules
+                    (<code>src/</code> + <code>main.py</code>), cleanly separated from the Streamlit
+                    presentation layer (<code>ui/</code> + <code>app.py</code>).
                 </p>
             </div>
             """,
@@ -70,16 +70,16 @@ def render_about_page() -> None:
         """
         <div class="rs-card" style="font-size:0.89rem;color:var(--rs-text-sec);line-height:1.7;">
             <ol style="margin:0;padding-left:1.25rem;">
-                <li><strong>Dataset:</strong> Drop your Amazon reviews <code>.csv</code> file into the
-                    <code>data/</code> folder. Columns such as <code>review_text</code>, <code>Text</code>,
-                    <code>sentiment</code>, <code>Score</code>/<code>rating</code>, <code>product</code>,
-                    and <code>date</code> are detected automatically.</li>
-                <li><strong>Existing Trained Model:</strong> Drop your trained Scikit-learn
-                    <code>.joblib</code> or <code>.pkl</code> pipeline (or separate model + TF-IDF vectorizer
-                    files) into <code>models/</code>, along with an optional <code>metrics.json</code>.</li>
+                <li><strong>Dataset:</strong> Drop your Amazon reviews <code>.csv</code> file into
+                    <code>data/raw/</code> and run <code>python main.py</code> to clean text, exclude
+                    neutral 3-star ratings, and save <code>data/processed/cleaned_reviews.csv</code>.</li>
+                <li><strong>Trained Model &amp; Reports:</strong> Running <code>python main.py</code>
+                    trains the TF-IDF + Logistic Regression pipeline on the 80% training split, saves
+                    <code>models/sentiment_pipeline.pkl</code>, and writes real evaluation reports and
+                    charts into <code>outputs/reports/</code> and <code>outputs/charts/</code>.</li>
                 <li><strong>Or Train Directly in the App:</strong> Open <strong>Model Performance</strong>,
                     upload any labeled Amazon reviews CSV, and click <em>Train &amp; Evaluate Model</em> to
-                    save a real Scikit-learn pipeline and evaluation report automatically.</li>
+                    train and evaluate a Scikit-learn pipeline directly in the dashboard.</li>
             </ol>
         </div>
         """,

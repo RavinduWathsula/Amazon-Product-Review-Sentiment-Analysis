@@ -1,0 +1,177 @@
+{
+  "generated_at": "2026-12-29T12:01:34.188619+00:00",
+  "total_reviews": 2131,
+  "labeled_reviews": 2131,
+  "positive_count": 1926,
+  "negative_count": 205,
+  "positive_percentage": 90.38,
+  "negative_percentage": 9.62,
+  "sentiment_distribution": [
+    {
+      "sentiment": "Positive",
+      "count": 1926,
+      "percentage": 90.38
+    },
+    {
+      "sentiment": "Negative",
+      "count": 205,
+      "percentage": 9.62
+    }
+  ],
+  "most_common_positive_words": [
+    {
+      "word": "love",
+      "count": 666,
+      "share_pct": 2.96
+    },
+    {
+      "word": "echo",
+      "count": 532,
+      "share_pct": 2.36
+    },
+    {
+      "word": "great",
+      "count": 499,
+      "share_pct": 2.21
+    },
+    {
+      "word": "alexa",
+      "count": 392,
+      "share_pct": 1.74
+    },
+    {
+      "word": "music",
+      "count": 329,
+      "share_pct": 1.46
+    },
+    {
+      "word": "like",
+      "count": 313,
+      "share_pct": 1.39
+    },
+    {
+      "word": "works",
+      "count": 256,
+      "share_pct": 1.14
+    },
+    {
+      "word": "easy",
+      "count": 256,
+      "share_pct": 1.14
+    },
+    {
+      "word": "sound",
+      "count": 201,
+      "share_pct": 0.89
+    },
+    {
+      "word": "set",
+      "count": 197,
+      "share_pct": 0.87
+    },
+    {
+      "word": "good",
+      "count": 182,
+      "share_pct": 0.81
+    },
+    {
+      "word": "dot",
+      "count": 156,
+      "share_pct": 0.69
+    },
+    {
+      "word": "home",
+      "count": 145,
+      "share_pct": 0.64
+    },
+    {
+      "word": "new",
+      "count": 137,
+      "share_pct": 0.61
+    },
+    {
+      "word": "it's",
+      "count": 136,
+      "share_pct": 0.6
+    }
+  ],
+  "most_common_negative_words": [
+    {
+      "word": "echo",
+      "count": 83,
+      "share_pct": 2.03
+    },
+    {
+      "word": "device",
+      "count": 50,
+      "share_pct": 1.22
+    },
+    {
+      "word": "alexa",
+      "count": 45,
+      "share_pct": 1.1
+    },
+    {
+      "word": "work",
+      "count": 42,
+      "share_pct": 1.03
+    },
+    {
+      "word": "like",
+      "count": 37,
+      "share_pct": 0.91
+    },
+    {
+      "word": "dot",
+      "count": 35,
+      "share_pct": 0.86
+    },
+    {
+      "word": "screen",
+      "count": 31,
+      "share_pct": 0.76
+    },
+    {
+      "word": "time",
+      "count": 30,
+      "share_pct": 0.73
+    },
+    {
+      "word": "back",
+      "count": 25,
+      "share_pct": 0.61
+    },
+    {
+      "word": "try",
+      "count": 24,
+      "share_pct": 0.59
+    },
+    {
+      "word": "it's",
+      "count": 22,
+      "share_pct": 0.54
+    },
+    {
+      "word": "music",
+      "count": 22,
+      "share_pct": 0.54
+    },
+    {
+      "word": "works",
+      "count": 22,
+      "share_pct": 0.54
+    },
+    {
+      "word": "hub",
+      "count": 22,
+      "share_pct": 0.54
+    },
+    {
+      "word": "thing",
+      "count": 21,
+      "share_pct": 0.51
+    }
+  ],
+  "limitations_note": "Frequently used words highlight recurring surface terms, but they do not always represent the full context, nuance, negation, or sarcasm of customer opinions. Likewise, sentiment polarity alone does not prove whether a product is objectively good or bad.",
+  "report_path": "E:\\Projects\\Internship\\Task 03\\outputs\\reports\\business_insights.json"
+}
