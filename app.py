@@ -67,11 +67,16 @@ def _refresh_artifacts() -> None:
     st.session_state["data_version"] += 1
 
 
+def _navigate_to(page_name: str) -> None:
+    st.session_state["active_page"] = page_name
+    st.rerun()
+
+
 def main() -> None:
     _init_session_state()
 
     model_manager = get_model_manager(st.session_state["model_version"])
-    df, _schema, _dataset_path, dataset_err = get_project_dataset(
+    df, schema, dataset_path, dataset_err = get_project_dataset(
         st.session_state["data_version"]
     )
 
@@ -120,6 +125,9 @@ def main() -> None:
                 model_manager=model_manager,
                 activity_log=st.session_state["activity_log"],
                 theme_mode=theme_mode,
+                dataset_path=dataset_path,
+                schema=schema,
+                on_navigate=_navigate_to,
             )
         elif page == "AI Review Analyzer":
             render_analyzer_page(

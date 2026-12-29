@@ -266,12 +266,20 @@ def render_review_card(
     date_str: Optional[str] = None,
     rating: Optional[float] = None,
     word_count: Optional[int] = None,
+    confidence: Optional[float] = None,
 ) -> None:
-    """Render a structured review card for the Sentiment Explorer."""
+    """Render a structured review card for the Sentiment Explorer (real metadata only)."""
     badge = render_sentiment_badge(sentiment)
     safe_text = html.escape(review_text)
     if len(safe_text) > 420:
         safe_text = safe_text[:417] + "..."
+
+    conf_badge = ""
+    if confidence is not None and confidence == confidence:
+        conf_badge = (
+            f'<span class="rs-badge rs-badge-info">'
+            f"Confidence: {confidence * 100:.1f}%</span>"
+        )
 
     meta_parts: List[str] = []
     if product:
@@ -287,8 +295,9 @@ def render_review_card(
     st.markdown(
         f"""
         <div class="rs-review-card">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">
                 {badge}
+                {conf_badge}
             </div>
             <div class="rs-review-text">{safe_text}</div>
             <div class="rs-review-meta">{meta_html}</div>

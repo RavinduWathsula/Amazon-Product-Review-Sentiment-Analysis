@@ -1,15 +1,17 @@
-"""AI Review Analyzer page — the flagship real-time prediction experience."""
+"""AI Review Analyzer page — real-time prediction powered by src/prediction.py."""
 
 from __future__ import annotations
 
 import html
 from datetime import datetime
-from typing import Any, Callable, Dict, List
+from typing import Any, Callable, Dict, List, Tuple
 
 import plotly.graph_objects as go
 import streamlit as st
 
-from ml.model_manager import ModelManager, PredictionResult
+from ml.model_manager import ModelManager
+from src.model_training import DEFAULT_MODEL_PATH
+from src.prediction import predict_sentiment
 from ui.components import (
     render_empty_state,
     render_page_header,
@@ -18,17 +20,10 @@ from ui.components import (
 )
 from ui.styles import apply_plotly_theme, get_theme_tokens
 
+# Example customer review inputs only — never hardcoded predictions
 EXAMPLE_REVIEWS: Dict[str, str] = {
-    "Positive Example": (
-        "Exceeded every expectation. The build quality feels sturdy, setup took less than "
-        "five minutes, and battery life easily lasts all week. Easily one of the best value "
-        "purchases I have made on Amazon this year."
-    ),
-    "Negative Example": (
-        "Very disappointed with this item. It stopped working after just four days of light "
-        "use, the packaging arrived damaged, and customer support never responded to my "
-        "replacement request. Definitely not worth the price."
-    ),
+    "Positive Example": "This product is amazing. The quality is excellent.",
+    "Negative Example": "Very disappointing. The product stopped working.",
     "Detailed Review": (
         "Delivery was fast and the design looks sleek on my desk, though the instruction manual "
         "was a bit unclear at first. Once configured, performance has been smooth, quiet, and "
@@ -37,17 +32,54 @@ EXAMPLE_REVIEWS: Dict[str, str] = {
 }
 
 
+def _build_prediction_explanation(
+    sentiment: str,
+    confidence: float | None,
+    confidence_note: str,
+    top_signals: List[Tuple[str, float]],
+    model_name: str,
+) -> str:
+    """Generate a transparent explanation grounded strictly in the model's actual output."""
+    parts = [
+        f"The trained <strong>{html.escape(model_name)}</strong> pipeline transformed your cleaned "
+        f"review into TF-IDF unigram/bigram features and classified it as "
+        f"<strong>{html.escape(sentiment.upper())}</strong>."
+    ]
+    if confidence is not None:
+        parts.append(
+            f"The classifier assigned a predicted class probability of "
+            f"<strong>{confidence * 100:.1f}%</strong>. {html.escape(confidence_note)}"
+        )
+    if top_signals:
+        pos_terms = [w for w, wt in top_signals if wt > 0][:3]
+        neg_terms = [w for w, wt in top_signals if wt < 0][:3]
+        signal_bits = []
+        if pos_terms:
+            signal_bits.append(
+                f"positive-leaning terms ({', '.join(f'<code>{html.escape(t)}</code>' for t in pos_terms)})"
+            )
+        if neg_terms:
+            signal_bits.append(
+                f"negative-leaning terms ({', '.join(f'<code>{html.escape(t)}</code>' for t in neg_terms)})"
+            )
+        if signal_bits:
+            parts.append(
+                "Key vocabulary weights influencing this decision included " + " and ".join(signal_bits) + "."
+            )
+    return " ".join(parts)
+
+
 def render_analyzer_page(
     model_manager: ModelManager,
     on_record_activity: Callable[[Dict[str, Any]], None],
     theme_mode: str = "dark",
 ) -> None:
-    """Render the interactive AI Review Analyzer page."""
+    """Render the interactive AI Review Analyzer page connected to src/prediction.py."""
     t = get_theme_tokens(theme_mode)
 
     render_page_header(
-        title="AI Review Analyzer",
-        subtitle="Classify individual customer reviews in real time using your trained Scikit-learn model.",
+        title="Analyze Customer Sentiment",
+        subtitle="Discover what customers really think.",
         breadcrumb=["ReviewSense AI", "AI Review Analyzer"],
     )
 
@@ -56,23 +88,23 @@ def render_analyzer_page(
     if "analyzer_last_result" not in st.session_state:
         st.session_state["analyzer_last_result"] = None
 
-    # Model readiness notice if no real model exists yet
+    # Model readiness notice if no real saved model exists yet
     if not model_manager.is_ready:
         render_empty_state(
             title="Trained Sentiment Model Not Found",
             description=(
-                "ReviewSense AI only generates real predictions from a trained Scikit-learn model — "
-                "never simulated outputs. Place your trained .joblib or .pkl model inside the models/ "
-                "folder, or train a model on your Amazon reviews CSV in the Model Performance page."
+                "ReviewSense AI only generates real predictions from your saved Scikit-learn pipeline "
+                "(models/sentiment_pipeline.pkl) — never hardcoded outputs. Run python main.py with "
+                "your Amazon reviews CSV, or train a model on the Model Performance page."
             ),
             icon_name="cpu",
-            hint="Go to Model Performance to train on a CSV, or drop your model into models/",
+            hint="Run python main.py or open Model Performance to train & save your model",
         )
 
     # Example Review Quick-Load Buttons
     render_section_heading(
         "Customer Review Input",
-        "Paste an Amazon product review or load a realistic example below.",
+        "Enter an Amazon product review below or load an example review to test the trained model.",
         "sparkles",
     )
 
@@ -131,82 +163,138 @@ def render_analyzer_page(
 
     if analyze_clicked:
         if not review_text.strip():
-            st.warning("Please enter a customer review before running sentiment analysis.")
+            st.warning("Please enter a customer review before clicking Analyze Sentiment.")
         else:
-            with st.spinner("Running trained Scikit-learn sentiment pipeline..."):
+            with st.spinner("Running saved Scikit-learn sentiment pipeline..."):
                 try:
-                    result = model_manager.predict_single(review_text)
-                    st.session_state["analyzer_last_result"] = result
-                    snippet = review_text.strip()[:72] + ("..." if len(review_text.strip()) > 72 else "")
+                    # Delegate real prediction to src/prediction.py using the actual saved model
+                    active_model_path = model_manager.model_path or DEFAULT_MODEL_PATH
+                    if model_manager.pipeline is not None:
+                        pred_dict = predict_sentiment(
+                            review_text,
+                            pipeline=model_manager.pipeline,
+                            model_path=active_model_path,
+                        )
+                    else:
+                        pred_dict = predict_sentiment(
+                            review_text,
+                            model_path=active_model_path,
+                        )
+
+                    # Extract linear model feature weights for transparent explanation if supported
+                    top_signals = model_manager._extract_top_signals(pred_dict["cleaned_review"])
+                    pred_dict["top_signals"] = top_signals
+                    pred_dict["char_count"] = len(pred_dict["original_review"])
+                    pred_dict["word_count"] = len(pred_dict["original_review"].split())
+                    pred_dict["token_count"] = len(pred_dict["cleaned_review"].split())
+
+                    st.session_state["analyzer_last_result"] = pred_dict
+
+                    snippet = pred_dict["original_review"][:72] + (
+                        "..." if len(pred_dict["original_review"]) > 72 else ""
+                    )
                     on_record_activity(
                         {
                             "title": "Single Review Analyzed",
                             "detail": f'"{snippet}"',
-                            "sentiment": result.sentiment,
+                            "sentiment": pred_dict["sentiment"],
                             "count": 1,
                             "timestamp": datetime.now().strftime("%H:%M:%S"),
                         }
                     )
-                    st.toast(f"Classification complete: {result.sentiment.upper()}")
+                    st.toast(f"Classification complete: {pred_dict['sentiment'].upper()}")
+                except FileNotFoundError as exc:
+                    st.error(f"Saved model not found: {exc}")
+                except ValueError as exc:
+                    st.warning(str(exc))
                 except Exception as exc:
                     st.error(f"Prediction failed: {exc}")
 
     # Render Prediction Output
-    result: PredictionResult | None = st.session_state.get("analyzer_last_result")
+    result: Dict[str, Any] | None = st.session_state.get("analyzer_last_result")
     if result is not None:
         render_prediction_result_card(
-            sentiment=result.sentiment,
-            confidence=result.confidence,
-            probabilities=result.probabilities,
-            model_name=result.model_name,
-            latency_ms=result.latency_ms,
+            sentiment=result["sentiment"],
+            confidence=result.get("confidence"),
+            probabilities=result.get("probabilities", {}),
+            model_name=result.get("model_name", model_manager.model_name),
+            latency_ms=float(result.get("latency_ms", 0.0)),
             theme_mode=theme_mode,
         )
 
-        # Two-column breakdown: Review Summary & Model Signal Breakdown
-        col_sum, col_info = st.columns([1, 1.15], gap="medium")
+        # Prediction Explanation Card
+        explanation_html = _build_prediction_explanation(
+            sentiment=result["sentiment"],
+            confidence=result.get("confidence"),
+            confidence_note=result.get("confidence_note", ""),
+            top_signals=result.get("top_signals", []),
+            model_name=result.get("model_name", model_manager.model_name),
+        )
+        st.markdown(
+            f"""
+            <div class="rs-disclaimer" style="margin-bottom:1rem;">
+                <strong style="color:var(--rs-text);">Prediction Explanation:</strong><br/>
+                {explanation_html}
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
-        with col_sum:
-            render_section_heading("Review Summary", "Text statistics & preprocessing output", "message")
-            cleaned_preview = html.escape(result.cleaned_text[:220] + ("..." if len(result.cleaned_text) > 220 else ""))
+        # Two-column breakdown: Original & Cleaned Review + Model Signal Weights
+        col_rev, col_sig = st.columns([1.05, 1.15], gap="medium")
+
+        with col_rev:
+            render_section_heading("Original Review & Text Summary", "Submitted review and cleaned tokens", "message")
+            orig_html = html.escape(result.get("original_review", ""))
+            clean_preview = html.escape(
+                result.get("cleaned_review", "")[:240]
+                + ("..." if len(result.get("cleaned_review", "")) > 240 else "")
+            )
             st.markdown(
                 f"""
                 <div class="rs-card">
-                    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.75rem;margin-bottom:0.9rem;">
+                    <div style="font-size:0.74rem;color:var(--rs-text-muted);text-transform:uppercase;margin-bottom:0.3rem;">
+                        Original Customer Review
+                    </div>
+                    <div style="font-size:0.92rem;color:var(--rs-text);line-height:1.55;margin-bottom:0.9rem;">
+                        &ldquo;{orig_html}&rdquo;
+                    </div>
+                    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.75rem;margin-bottom:0.85rem;">
                         <div>
-                            <div style="font-size:0.73rem;color:var(--rs-text-muted);text-transform:uppercase;">Characters</div>
-                            <div style="font-size:1.2rem;font-weight:700;color:var(--rs-text);">{result.char_count:,}</div>
+                            <div style="font-size:0.72rem;color:var(--rs-text-muted);text-transform:uppercase;">Characters</div>
+                            <div style="font-size:1.15rem;font-weight:700;color:var(--rs-text);">{result.get('char_count', 0):,}</div>
                         </div>
                         <div>
-                            <div style="font-size:0.73rem;color:var(--rs-text-muted);text-transform:uppercase;">Words</div>
-                            <div style="font-size:1.2rem;font-weight:700;color:var(--rs-text);">{result.word_count:,}</div>
+                            <div style="font-size:0.72rem;color:var(--rs-text-muted);text-transform:uppercase;">Words</div>
+                            <div style="font-size:1.15rem;font-weight:700;color:var(--rs-text);">{result.get('word_count', 0):,}</div>
                         </div>
                         <div>
-                            <div style="font-size:0.73rem;color:var(--rs-text-muted);text-transform:uppercase;">Clean Tokens</div>
-                            <div style="font-size:1.2rem;font-weight:700;color:var(--rs-text);">{result.token_count:,}</div>
+                            <div style="font-size:0.72rem;color:var(--rs-text-muted);text-transform:uppercase;">Clean Tokens</div>
+                            <div style="font-size:1.15rem;font-weight:700;color:var(--rs-text);">{result.get('token_count', 0):,}</div>
                         </div>
                     </div>
-                    <div style="font-size:0.76rem;color:var(--rs-text-muted);margin-bottom:0.25rem;text-transform:uppercase;">
-                        Preprocessed Input Sent to Model
+                    <div style="font-size:0.72rem;color:var(--rs-text-muted);text-transform:uppercase;margin-bottom:0.25rem;">
+                        Preprocessed Input
                     </div>
-                    <div style="font-size:0.84rem;color:var(--rs-text-sec);background:rgba(148,163,184,0.06);
-                                border:1px solid var(--rs-border);border-radius:10px;padding:0.65rem 0.8rem;line-height:1.5;">
-                        {cleaned_preview or "—"}
+                    <div style="font-size:0.82rem;color:var(--rs-text-sec);background:rgba(148,163,184,0.06);
+                                border:1px solid var(--rs-border);border-radius:10px;padding:0.6rem 0.75rem;line-height:1.45;">
+                        {clean_preview or "—"}
                     </div>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
 
-        with col_info:
+        with col_sig:
             render_section_heading(
-                "Model Prediction Information",
-                "Estimator metadata & top contributing terms",
+                "Model Feature Contributions",
+                "Top TF-IDF terms influencing this prediction",
                 "cpu",
             )
-            if result.top_signals:
-                words = [w for w, _ in reversed(result.top_signals)]
-                weights = [val for _, val in reversed(result.top_signals)]
+            signals = result.get("top_signals", [])
+            if signals:
+                words = [w for w, _ in reversed(signals)]
+                weights = [val for _, val in reversed(signals)]
                 colors = [t["positive"] if val >= 0 else t["negative"] for val in weights]
 
                 fig_sig = go.Figure(
@@ -215,27 +303,26 @@ def render_analyzer_page(
                         y=words,
                         orientation="h",
                         marker_color=colors,
-                        hovertemplate="Term: <b>%{y}</b><br>Contribution: %{x:.3f}<extra></extra>",
+                        hovertemplate="Term: <b>%{y}</b><br>Weight: %{x:.3f}<extra></extra>",
                     )
                 )
                 fig_sig.update_layout(
-                    xaxis_title="Weight (+ Positive / − Negative)",
+                    xaxis_title="Linear Contribution (+ Positive / − Negative)",
                     yaxis_title="",
                 )
-                apply_plotly_theme(fig_sig, theme_mode, height=230)
+                apply_plotly_theme(fig_sig, theme_mode, height=265)
                 st.plotly_chart(fig_sig, use_container_width=True, config={"displayModeBar": False})
             else:
-                model_file = model_manager.model_path.name if model_manager.model_path else "In-memory"
+                model_file = model_manager.model_path.name if model_manager.model_path else "sentiment_pipeline.pkl"
                 st.markdown(
                     f"""
                     <div class="rs-card">
-                        <div style="font-size:0.86rem;color:var(--rs-text-sec);line-height:1.7;">
-                            <div><strong>Estimator:</strong> {html.escape(result.model_name)}</div>
-                            <div><strong>Artifact:</strong> {html.escape(model_file)}</div>
-                            <div><strong>Inference Time:</strong> {result.latency_ms:.2f} ms</div>
+                        <div style="font-size:0.86rem;color:var(--rs-text-sec);line-height:1.75;">
+                            <div><strong>Estimator:</strong> {html.escape(str(result.get('model_name', 'Pipeline')))}</div>
+                            <div><strong>Artifact:</strong> <code>{html.escape(model_file)}</code></div>
+                            <div><strong>Inference Time:</strong> {float(result.get('latency_ms', 0.0)):.2f} ms</div>
                             <div style="margin-top:0.45rem;color:var(--rs-text-muted);font-size:0.80rem;">
-                                Per-term linear coefficients are shown automatically for linear TF-IDF models
-                                such as Logistic Regression.
+                                Per-term linear feature weights appear automatically when using a TF-IDF + Logistic Regression pipeline.
                             </div>
                         </div>
                     </div>

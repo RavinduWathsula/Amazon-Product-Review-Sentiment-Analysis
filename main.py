@@ -155,6 +155,36 @@ def run_pipeline(
         verbose=True,
     )
 
+    # Enrich saved evaluation_metrics.json with real split, TF-IDF, and Logistic Regression metadata
+    evaluation_metrics["total_samples"] = split_summary["total_samples"]
+    evaluation_metrics["train_samples"] = split_summary["train_size"]
+    evaluation_metrics["train_ratio"] = split_summary["train_ratio"]
+    evaluation_metrics["test_ratio"] = split_summary["test_ratio"]
+    evaluation_metrics["vocabulary_size"] = tfidf_summary["vocabulary_size"]
+    evaluation_metrics["tfidf_info"] = {
+        "vocabulary_size": tfidf_summary["vocabulary_size"],
+        "ngram_range": list(tfidf_summary["ngram_range"]),
+        "max_features": tfidf_summary["max_features"],
+        "min_df": tfidf_summary["min_df"],
+        "max_df": tfidf_summary["max_df"],
+        "sublinear_tf": bool(pipeline.named_steps["tfidf"].sublinear_tf),
+    }
+    clf_step = pipeline.named_steps["classifier"]
+    evaluation_metrics["logistic_regression_info"] = {
+        "algorithm": training_info["algorithm"],
+        "solver": getattr(clf_step, "solver", "lbfgs"),
+        "max_iter": training_info["max_iter"],
+        "C": float(getattr(clf_step, "C", 1.0)),
+        "class_weight": training_info["class_weight"],
+        "random_state": training_info["random_state"],
+        "n_iter": training_info["n_iter"],
+        "training_time_sec": training_info["training_time_sec"],
+    }
+    if evaluation_metrics.get("report_json_path"):
+        import json
+        with open(evaluation_metrics["report_json_path"], "w", encoding="utf-8") as f:
+            json.dump(evaluation_metrics, f, indent=2)
+
     # Step 10: Verify saved pipeline inference via src.prediction
     print_step(10, "Verifying Real-Time Inference with Saved Pipeline")
     sample_review = str(processed_df.loc[X_test.index[0], "original_review"])
