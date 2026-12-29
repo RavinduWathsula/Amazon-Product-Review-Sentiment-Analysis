@@ -1,17 +1,41 @@
-# Python
+# Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
+*.pyc
 *$py.class
-*.egg-info/
+
+# Virtual environments
 .venv/
 venv/
 env/
+ENV/
 
-# IDE / OS
-.vscode/
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+
+# IDE and editor settings
 .idea/
+.vscode/
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+*.log
+~$*
+
+# Cache directories and OS metadata
+.cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
 .DS_Store
 Thumbs.db
 
-# Streamlit secrets
+# Streamlit local secrets
 .streamlit/secrets.toml
