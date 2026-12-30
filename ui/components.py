@@ -10,27 +10,27 @@ import streamlit as st
 from ui.icons import render_icon
 from ui.styles import get_theme_tokens
 
-NAV_GROUPS: List[Tuple[str, List[Tuple[str, str]]]] = [
+NAV_GROUPS: List[Tuple[str, List[Tuple[str, str, str]]]] = [
     (
         "Intelligence",
         [
-            ("Overview", "Overview"),
-            ("AI Review Analyzer", "AI Review Analyzer"),
-            ("Bulk Analysis", "Bulk Analysis"),
+            ("Overview", "Overview", ":material/dashboard:"),
+            ("AI Review Analyzer", "AI Review Analyzer", ":material/auto_awesome:"),
+            ("Bulk Analysis", "Bulk Analysis", ":material/upload_file:"),
         ],
     ),
     (
         "Analytics",
         [
-            ("Sentiment Explorer", "Sentiment Explorer"),
-            ("Business Insights", "Business Insights"),
+            ("Sentiment Explorer", "Sentiment Explorer", ":material/manage_search:"),
+            ("Business Insights", "Business Insights", ":material/insights:"),
         ],
     ),
     (
         "Machine Learning",
         [
-            ("Model Performance", "Model Performance"),
-            ("About Project", "About Project"),
+            ("Model Performance", "Model Performance", ":material/monitoring:"),
+            ("About Project", "About Project", ":material/info:"),
         ],
     ),
 ]
@@ -43,7 +43,7 @@ def render_sidebar(
     dataset_ready: bool,
     dataset_count: int = 0,
 ) -> Tuple[str, str]:
-    """Render the collapsible brand sidebar with grouped navigation, live status, theme switcher, and footer."""
+    """Render the collapsible SaaS website sidebar with left-aligned icon navigation."""
     selected_page = active_page
     selected_theme = theme_mode
 
@@ -62,24 +62,26 @@ def render_sidebar(
             unsafe_allow_html=True,
         )
 
-        for group_title, items in NAV_GROUPS:
+        for idx, (group_title, items) in enumerate(NAV_GROUPS):
+            if idx > 0:
+                st.markdown('<div class="rs-nav-divider"></div>', unsafe_allow_html=True)
             st.markdown(
                 f'<div class="rs-nav-group">{html.escape(group_title)}</div>',
                 unsafe_allow_html=True,
             )
-            for key, label in items:
+            for key, label, icon_token in items:
                 is_active = key == active_page
                 btn_type = "primary" if is_active else "secondary"
-                prefix = "▸ " if is_active else "   "
                 if st.button(
-                    f"{prefix}{label}",
+                    label,
                     key=f"nav_{key}",
+                    icon=icon_token,
                     type=btn_type,
                     width="stretch",
                 ):
                     selected_page = key
 
-        st.markdown('<div style="height:0.5rem;"></div>', unsafe_allow_html=True)
+        st.markdown('<div class="rs-nav-divider"></div>', unsafe_allow_html=True)
 
         # System Readiness Panel
         model_dot = "#22C55E" if model_ready else "#F59E0B"

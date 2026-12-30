@@ -124,50 +124,90 @@ def inject_global_styles(theme_mode: str = "dark") -> None:
         max-width: 1380px !important;
     }}
 
-    /* Sidebar */
+    /* Sidebar — True SaaS Website Navigation Feel */
     [data-testid="stSidebar"] {{
         background: linear-gradient(180deg, {t['bg_secondary']} 0%, {t['bg_primary']} 100%) !important;
         border-right: 1px solid var(--rs-border) !important;
     }}
     [data-testid="stSidebar"] > div:first-child {{
-        padding-top: 1rem;
+        padding-top: 0.6rem !important;
+        padding-left: 0.75rem !important;
+        padding-right: 0.75rem !important;
+    }}
+    /* Tighten Streamlit's default vertical spacing inside sidebar */
+    [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {{
+        gap: 0.22rem !important;
+    }}
+    [data-testid="stSidebar"] .stElementContainer {{
+        margin-bottom: 0 !important;
     }}
     .rs-nav-group {{
-        font-size: 0.67rem;
+        font-size: 0.66rem;
         font-weight: 700;
         text-transform: uppercase;
-        letter-spacing: 0.10em;
+        letter-spacing: 0.11em;
         color: var(--rs-text-muted);
-        margin: 0.85rem 0 0.35rem 0.35rem;
+        margin: 0.78rem 0 0.22rem 0.55rem;
     }}
 
+    /* Force true left-aligned website nav links (override Streamlit's centered button flex) */
     [data-testid="stSidebar"] .stButton > button {{
-        width: 100%;
+        width: 100% !important;
+        min-height: 38px !important;
+        height: auto !important;
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
         justify-content: flex-start !important;
+        gap: 0.62rem !important;
         text-align: left !important;
         background: transparent !important;
         color: var(--rs-text-sec) !important;
         border: 1px solid transparent !important;
-        border-radius: 11px !important;
-        padding: 0.56rem 0.85rem !important;
+        border-radius: 10px !important;
+        padding: 0.46rem 0.75rem !important;
         font-weight: 500 !important;
-        font-size: 0.88rem !important;
-        transition: all 0.18s ease !important;
-        margin-bottom: 0.14rem !important;
+        font-size: 0.87rem !important;
+        letter-spacing: -0.005em !important;
+        box-shadow: none !important;
+        transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease !important;
+    }}
+    [data-testid="stSidebar"] .stButton > button > div,
+    [data-testid="stSidebar"] .stButton > button [data-testid="stMarkdownContainer"] {{
+        display: flex !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        text-align: left !important;
+        width: auto !important;
+        margin: 0 !important;
+    }}
+    [data-testid="stSidebar"] .stButton > button p {{
+        text-align: left !important;
+        margin: 0 !important;
+        font-size: 0.87rem !important;
+        line-height: 1.3 !important;
     }}
     [data-testid="stSidebar"] .stButton > button:hover {{
-        background: rgba(139, 92, 246, 0.10) !important;
+        background: rgba(148, 163, 184, 0.09) !important;
         color: var(--rs-text) !important;
-        border-color: rgba(139, 92, 246, 0.22) !important;
-        transform: translateX(3px);
+        border-color: transparent !important;
     }}
     [data-testid="stSidebar"] .stButton > button[kind="primary"] {{
-        background: linear-gradient(135deg, rgba(139, 92, 246, 0.22), rgba(99, 102, 241, 0.15)) !important;
+        position: relative !important;
+        background: linear-gradient(90deg, rgba(139, 92, 246, 0.22) 0%, rgba(99, 102, 241, 0.08) 100%) !important;
         color: var(--rs-text) !important;
-        border: 1px solid rgba(139, 92, 246, 0.48) !important;
+        border: 1px solid rgba(139, 92, 246, 0.34) !important;
         border-left: 3px solid var(--rs-cyan) !important;
         font-weight: 600 !important;
-        box-shadow: 0 6px 18px rgba(99, 102, 241, 0.18) !important;
+        box-shadow: 0 4px 14px rgba(99, 102, 241, 0.14) !important;
+    }}
+    [data-testid="stSidebar"] .stButton > button[kind="primary"]:hover {{
+        background: linear-gradient(90deg, rgba(139, 92, 246, 0.28) 0%, rgba(99, 102, 241, 0.12) 100%) !important;
+    }}
+    .rs-nav-divider {{
+        height: 1px;
+        background: var(--rs-border);
+        margin: 0.6rem 0.25rem;
     }}
 
     /* Main Content Buttons */
