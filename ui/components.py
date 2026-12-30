@@ -262,12 +262,26 @@ def render_review_card(
     rating: Optional[float] = None,
     word_count: Optional[int] = None,
     confidence: Optional[float] = None,
+    highlight_query: str = "",
 ) -> None:
-    """Render a sleek review card with sentiment border accent, star glyphs, and real metadata."""
+    """Render a uniform-height SaaS review card with optional keyword highlighting."""
+    import re
+
     badge = render_sentiment_badge(sentiment)
-    safe_text = html.escape(review_text)
-    if len(safe_text) > 360:
-        safe_text = safe_text[:357] + "..."
+    trimmed = review_text if len(review_text) <= 320 else review_text[:317] + "..."
+    safe_text = html.escape(trimmed)
+
+    if highlight_query.strip():
+        escaped_q = re.escape(html.escape(highlight_query.strip()))
+        safe_text = re.sub(
+            escaped_q,
+            lambda m: (
+                f'<mark style="background:rgba(34,211,238,0.22);color:var(--rs-text);'
+                f'padding:0 3px;border-radius:4px;">{m.group(0)}</mark>'
+            ),
+            safe_text,
+            flags=re.IGNORECASE,
+        )
 
     border_color = (
         "#22C55E" if sentiment == "Positive"
@@ -275,35 +289,44 @@ def render_review_card(
         else "#22D3EE"
     )
 
-    conf_badge = ""
-    if confidence is not None and confidence == confidence:
-        conf_badge = (
-            f'<span class="rs-badge rs-badge-info">'
-            f"Conf: {confidence * 100:.1f}%</span>"
-        )
-
-    meta_parts: List[str] = []
+    right_badges: List[str] = []
     if rating is not None and rating == rating:
         filled = max(0, min(5, int(round(rating))))
         stars = "★" * filled + "☆" * (5 - filled)
-        meta_parts.append(f'<span style="color:#FBBF24;letter-spacing:1px;">{stars}</span>')
+        right_badges.append(
+            f'<span style="color:#FBBF24;font-size:0.84rem;letter-spacing:1px;" '
+            f'title="{rating:.1f} / 5">{stars}</span>'
+        )
+    if confidence is not None and confidence == confidence:
+        right_badges.append(
+            f'<span class="rs-badge rs-badge-info">Conf: {confidence * 100:.1f}%</span>'
+        )
+
+    meta_parts: List[str] = []
     if product:
-        meta_parts.append(f"<span><strong>Product:</strong> {html.escape(str(product))}</span>")
+        meta_parts.append(
+            f'<span style="background:rgba(139,92,246,0.12);border:1px solid rgba(139,92,246,0.28);'
+            f'color:var(--rs-text);padding:0.15rem 0.55rem;border-radius:999px;font-size:0.72rem;">'
+            f'{html.escape(str(product))}</span>'
+        )
     if date_str:
-        meta_parts.append(f"<span><strong>Date:</strong> {html.escape(date_str)}</span>")
+        meta_parts.append(f'<span class="rs-mono" style="font-size:0.73rem;">{html.escape(date_str)}</span>')
     if word_count is not None:
-        meta_parts.append(f'<span class="rs-mono">{word_count}w</span>')
+        meta_parts.append(f'<span class="rs-mono" style="font-size:0.73rem;">{word_count} words</span>')
 
     meta_html = "".join(meta_parts)
     st.markdown(
         f"""
-        <div class="rs-review-card" style="border-left:3px solid {border_color};">
-            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.45rem;">
-                {badge}
-                {conf_badge}
+        <div class="rs-review-card" style="border-left:3px solid {border_color};
+                    min-height:172px;display:flex;flex-direction:column;justify-content:space-between;">
+            <div>
+                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.45rem;">
+                    {badge}
+                    <div style="display:flex;align-items:center;gap:0.45rem;">{"".join(right_badges)}</div>
+                </div>
+                <div class="rs-review-text">&ldquo;{safe_text}&rdquo;</div>
             </div>
-            <div class="rs-review-text">&ldquo;{safe_text}&rdquo;</div>
-            <div class="rs-review-meta">{meta_html}</div>
+            <div class="rs-review-meta" style="align-items:center;">{meta_html}</div>
         </div>
         """,
         unsafe_allow_html=True,

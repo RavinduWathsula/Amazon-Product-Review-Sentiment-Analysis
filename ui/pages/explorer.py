@@ -1,4 +1,4 @@
-"""Sentiment Explorer — 2-Column Masonry Card Grid & Interactive Filter Studio."""
+"""Sentiment Explorer — Clear, Interactive Customer Review Search & Filter Studio."""
 
 from __future__ import annotations
 
@@ -10,10 +10,12 @@ import streamlit as st
 
 from ui.components import (
     render_empty_state,
+    render_kpi_card,
     render_page_header,
     render_review_card,
     render_section_heading,
 )
+from ui.styles import get_theme_tokens
 
 
 def _prepare_bulk_for_explorer(bulk_df: pd.DataFrame) -> pd.DataFrame:
@@ -38,10 +40,13 @@ def _prepare_bulk_for_explorer(bulk_df: pd.DataFrame) -> pd.DataFrame:
 
 
 def render_explorer_page(df: Optional[pd.DataFrame]) -> None:
-    """Render the interactive Sentiment Explorer with 2-column card grid and live sentiment bar."""
+    """Render a clean, intuitive Sentiment Explorer with KPIs, labeled filters, and uniform cards."""
+    theme_mode = st.session_state.get("theme_mode", "dark")
+    t = get_theme_tokens(theme_mode)
+
     render_page_header(
         title="Sentiment Explorer",
-        subtitle="Search, filter, sort, and inspect customer reviews with sentiment badges and confidence.",
+        subtitle="Browse, search, and filter real customer reviews by sentiment, product, and rating.",
         breadcrumb=["ReviewSense AI", "Sentiment Explorer"],
     )
 
@@ -62,10 +67,10 @@ def render_explorer_page(df: Optional[pd.DataFrame]) -> None:
         )
         return
 
-    active_df: pd.DataFrame
+    # Optional data source toggle when both dataset and bulk predictions exist
     if has_dataset and has_bulk:
         source_choice = st.radio(
-            "Review source",
+            "Data Source",
             options=["Processed Dataset", "Latest Bulk Predictions"],
             horizontal=True,
             key="explorer_source_radio",
@@ -85,21 +90,43 @@ def render_explorer_page(df: Optional[pd.DataFrame]) -> None:
     has_ratings = "rating_value" in active_df.columns and active_df["rating_value"].notna().any()
     has_products = "product_name" in active_df.columns and active_df["product_name"].notna().any()
 
-    # Filter controls bar
-    f1, f2, f3 = st.columns([2.2, 1.0, 1.2], gap="small")
+    # 1. Clear Labeled Filter Toolbar
+    render_section_heading(
+        "Filter & Search Controls",
+        "Narrow down reviews by keyword, sentiment polarity, product variation, or sort order",
+        "search",
+    )
+
+    if has_products:
+        f1, f2, f3, f4 = st.columns([2.0, 1.0, 1.25, 1.15], gap="small")
+    else:
+        f1, f2, f4 = st.columns([2.2, 1.1, 1.2], gap="small")
+        f3 = None
+
     with f1:
         query = st.text_input(
-            "Search customer reviews",
-            placeholder="Search reviews by keyword, phrase, or product...",
-            label_visibility="collapsed",
+            "Search Keyword",
+            placeholder="e.g. battery, music, broken, sound...",
+            key="exp_search_query",
         )
     with f2:
         sentiment_filter = st.selectbox(
-            "Filter by sentiment",
+            "Sentiment",
             options=["All Sentiments", "Positive", "Negative"],
-            label_visibility="collapsed",
+            key="exp_sentiment_filter",
         )
-    with f3:
+
+    product_filter = "All Products"
+    if f3 is not None:
+        with f3:
+            product_list = sorted(active_df["product_name"].dropna().astype(str).unique().tolist())
+            product_filter = st.selectbox(
+                "Product / Variation",
+                options=["All Products"] + product_list,
+                key="exp_product_filter",
+            )
+
+    with f4:
         sort_options = ["Default Order", "Longest First", "Shortest First"]
         if has_confidence:
             sort_options.insert(1, "Highest Confidence")
@@ -109,16 +136,14 @@ def render_explorer_page(df: Optional[pd.DataFrame]) -> None:
         if has_ratings:
             sort_options.append("Highest Rating")
             sort_options.append("Lowest Rating")
-        sort_by = st.selectbox(
-            "Sort reviews",
-            options=sort_options,
-            label_visibility="collapsed",
-        )
+        sort_by = st.selectbox("Sort By", options=sort_options, key="exp_sort_by")
 
+    # Apply filters cleanly
     filtered = active_df.copy()
     if sentiment_filter != "All Sentiments":
         filtered = filtered[filtered["sentiment"] == sentiment_filter]
-
+    if product_filter != "All Products" and has_products:
+        filtered = filtered[filtered["product_name"].astype(str) == product_filter]
     if query.strip():
         q = query.strip()
         text_match = filtered["review_text"].str.contains(q, case=False, na=False)
@@ -143,25 +168,67 @@ def render_explorer_page(df: Optional[pd.DataFrame]) -> None:
     elif sort_by == "Lowest Rating" and has_ratings:
         filtered = filtered.sort_values("rating_value", ascending=True, na_position="last")
 
-    # Filtered Summary Bar + Live Split Meter + Export Button
+    # Reset pagination when filter signature changes
+    filter_sig = (query, sentiment_filter, product_filter, sort_by, len(filtered))
+    if st.session_state.get("exp_last_sig") != filter_sig:
+        st.session_state["exp_last_sig"] = filter_sig
+        st.session_state["exp_page"] = 1
+
+    # 2. Live Filtered KPI Summary Cards
     pos_filtered = int((filtered["sentiment"] == "Positive").sum())
     neg_filtered = int((filtered["sentiment"] == "Negative").sum())
     labeled_filtered = pos_filtered + neg_filtered
     pos_share = (pos_filtered / labeled_filtered * 100.0) if labeled_filtered > 0 else 0.0
     neg_share = (neg_filtered / labeled_filtered * 100.0) if labeled_filtered > 0 else 0.0
 
-    info_col, dl_col = st.columns([2.3, 1.0], gap="small")
-    with info_col:
+    k1, k2, k3, k4 = st.columns(4, gap="medium")
+    with k1:
+        render_kpi_card(
+            "Matching Reviews",
+            f"{len(filtered):,}",
+            f"out of {len(active_df):,} total reviews",
+            "search",
+            t["accent_primary"],
+        )
+    with k2:
+        render_kpi_card(
+            "Positive Matches",
+            f"{pos_filtered:,}",
+            f"{pos_share:.1f}% of filtered",
+            "thumbs_up",
+            t["positive"],
+        )
+    with k3:
+        render_kpi_card(
+            "Negative Matches",
+            f"{neg_filtered:,}",
+            f"{neg_share:.1f}% of filtered",
+            "thumbs_down",
+            t["negative"],
+        )
+    with k4:
+        if has_confidence and filtered["confidence"].notna().any():
+            avg_c = filtered["confidence"].dropna().mean() * 100.0
+            render_kpi_card("Avg. Confidence", f"{avg_c:.1f}%", "Model probability", "target", t["accent_cyan"])
+        elif has_ratings and filtered["rating_value"].notna().any():
+            avg_r = filtered["rating_value"].dropna().mean()
+            render_kpi_card("Avg. Star Rating", f"{avg_r:.2f} / 5", "Across matching reviews", "target", t["accent_cyan"])
+        else:
+            avg_w = filtered["word_count"].mean() if not filtered.empty else 0.0
+            render_kpi_card("Avg. Length", f"{avg_w:.1f} words", "Across matching reviews", "message", t["accent_cyan"])
+
+    # Live Sentiment Balance Bar + Download Button
+    st.markdown('<div style="height:0.65rem;"></div>', unsafe_allow_html=True)
+    bar_col, dl_col = st.columns([2.5, 1.0], gap="medium")
+    with bar_col:
         st.markdown(
             f"""
-            <div style="padding-top:0.2rem;">
-                <div style="font-size:0.84rem;color:var(--rs-text-sec);">
-                    Showing <strong class="rs-mono" style="color:var(--rs-text);">{len(filtered):,}</strong> of
-                    <strong class="rs-mono" style="color:var(--rs-text);">{len(active_df):,}</strong> reviews &nbsp;·&nbsp;
-                    <span style="color:var(--rs-positive);font-weight:600;">{pos_filtered:,} Positive ({pos_share:.1f}%)</span> &nbsp;·&nbsp;
-                    <span style="color:var(--rs-negative);font-weight:600;">{neg_filtered:,} Negative ({neg_share:.1f}%)</span>
+            <div style="padding-top:0.3rem;">
+                <div class="rs-mono" style="display:flex;justify-content:space-between;font-size:0.75rem;margin-bottom:0.3rem;">
+                    <span style="color:var(--rs-positive);">Positive · {pos_share:.1f}%</span>
+                    <span style="color:var(--rs-negative);">Negative · {neg_share:.1f}%</span>
                 </div>
-                <div class="rs-pulse-track" style="height:6px;margin:0.4rem 0 0 0;">
+                <div class="rs-pulse-track" style="height:8px;margin:0;">
                     <div style="width:{pos_share:.1f}%;background:var(--rs-positive);"></div>
                     <div style="width:{neg_share:.1f}%;background:var(--rs-negative);"></div>
                 </div>
@@ -179,7 +246,7 @@ def render_explorer_page(df: Optional[pd.DataFrame]) -> None:
         ]
         csv_bytes = filtered[export_cols].to_csv(index=False).encode("utf-8")
         st.download_button(
-            "Download Filtered Reviews",
+            "Download Filtered CSV",
             data=csv_bytes,
             file_name="reviewsense_filtered_reviews.csv",
             mime="text/csv",
@@ -189,33 +256,46 @@ def render_explorer_page(df: Optional[pd.DataFrame]) -> None:
 
     if filtered.empty:
         render_empty_state(
-            title="No Matching Reviews",
-            description="Try adjusting your search keyword or switching the sentiment filter.",
+            title="No Reviews Match Your Filters",
+            description="Try clearing your search keyword, choosing 'All Products', or switching Sentiment to 'All Sentiments'.",
             icon_name="search",
         )
         return
 
+    # 3. Tabs: Review Cards (Uniform 2-Col Grid + Prev/Next Pagination) & Dataset Table
     tab_cards, tab_table = st.tabs(["Review Cards", "Dataset Table"])
 
     with tab_cards:
-        page_size = 12
+        page_size = 10
         total_pages = max(1, (len(filtered) + page_size - 1) // page_size)
-        page_num = 1
-        if total_pages > 1:
-            p_left, _p_right = st.columns([1.2, 3])
-            with p_left:
-                page_num = st.number_input(
-                    f"Page (1–{total_pages})",
-                    min_value=1,
-                    max_value=total_pages,
-                    value=1,
-                    step=1,
-                )
+        curr_page = int(st.session_state.get("exp_page", 1))
+        curr_page = max(1, min(curr_page, total_pages))
 
-        start = (page_num - 1) * page_size
-        page_slice = filtered.iloc[start : start + page_size].reset_index(drop=True)
+        start = (curr_page - 1) * page_size
+        end = min(start + page_size, len(filtered))
+        page_slice = filtered.iloc[start:end].reset_index(drop=True)
 
-        # Render 2-column responsive card grid
+        # Clean website-style pagination bar at top
+        p_prev, p_mid, p_next = st.columns([0.9, 2.2, 0.9], gap="small")
+        with p_prev:
+            if st.button("← Previous", key="exp_prev_btn", type="secondary", width="stretch", disabled=(curr_page <= 1)):
+                st.session_state["exp_page"] = curr_page - 1
+                st.rerun()
+        with p_mid:
+            st.markdown(
+                f'<div class="rs-mono" style="text-align:center;font-size:0.80rem;color:var(--rs-text-sec);padding-top:0.5rem;">'
+                f"Showing <strong>{start + 1:,}–{end:,}</strong> of <strong>{len(filtered):,}</strong> &nbsp;|&nbsp; "
+                f"Page <strong>{curr_page}</strong> / {total_pages}</div>",
+                unsafe_allow_html=True,
+            )
+        with p_next:
+            if st.button("Next →", key="exp_next_btn", type="secondary", width="stretch", disabled=(curr_page >= total_pages)):
+                st.session_state["exp_page"] = curr_page + 1
+                st.rerun()
+
+        st.markdown('<div style="height:0.4rem;"></div>', unsafe_allow_html=True)
+
+        # 2-column uniform-height review card grid
         for row_idx in range(0, len(page_slice), 2):
             c_left, c_right = st.columns(2, gap="medium")
             for col_slot, offset in ((c_left, 0), (c_right, 1)):
@@ -238,6 +318,7 @@ def render_explorer_page(df: Optional[pd.DataFrame]) -> None:
                         rating=float(rating_val) if pd.notna(rating_val) else None,
                         word_count=int(row["word_count"]),
                         confidence=float(conf_val) if pd.notna(conf_val) else None,
+                        highlight_query=query,
                     )
 
     with tab_table:
