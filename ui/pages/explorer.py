@@ -1,4 +1,4 @@
-"""Sentiment Explorer page for searching, filtering, sorting, and exporting reviews."""
+"""Sentiment Explorer — 2-Column Masonry Card Grid & Interactive Filter Studio."""
 
 from __future__ import annotations
 
@@ -38,10 +38,10 @@ def _prepare_bulk_for_explorer(bulk_df: pd.DataFrame) -> pd.DataFrame:
 
 
 def render_explorer_page(df: Optional[pd.DataFrame]) -> None:
-    """Render the interactive Sentiment Explorer using real processed data and predictions."""
+    """Render the interactive Sentiment Explorer with 2-column card grid and live sentiment bar."""
     render_page_header(
         title="Sentiment Explorer",
-        subtitle="Search, filter, sort, and inspect customer reviews with sentiment labels and confidence.",
+        subtitle="Search, filter, sort, and inspect customer reviews with sentiment badges and confidence.",
         breadcrumb=["ReviewSense AI", "Sentiment Explorer"],
     )
 
@@ -62,7 +62,6 @@ def render_explorer_page(df: Optional[pd.DataFrame]) -> None:
         )
         return
 
-    # Source switcher when both processed dataset and bulk predictions exist
     active_df: pd.DataFrame
     if has_dataset and has_bulk:
         source_choice = st.radio(
@@ -81,25 +80,17 @@ def render_explorer_page(df: Optional[pd.DataFrame]) -> None:
     else:
         active_df = df.copy()
 
-    has_confidence = (
-        "confidence" in active_df.columns and active_df["confidence"].notna().any()
-    )
-    has_dates = (
-        "review_date" in active_df.columns and active_df["review_date"].notna().any()
-    )
-    has_ratings = (
-        "rating_value" in active_df.columns and active_df["rating_value"].notna().any()
-    )
-    has_products = (
-        "product_name" in active_df.columns and active_df["product_name"].notna().any()
-    )
+    has_confidence = "confidence" in active_df.columns and active_df["confidence"].notna().any()
+    has_dates = "review_date" in active_df.columns and active_df["review_date"].notna().any()
+    has_ratings = "rating_value" in active_df.columns and active_df["rating_value"].notna().any()
+    has_products = "product_name" in active_df.columns and active_df["product_name"].notna().any()
 
     # Filter controls bar
     f1, f2, f3 = st.columns([2.2, 1.0, 1.2], gap="small")
     with f1:
         query = st.text_input(
             "Search customer reviews",
-            placeholder="Search reviews by keyword or phrase...",
+            placeholder="Search reviews by keyword, phrase, or product...",
             label_visibility="collapsed",
         )
     with f2:
@@ -152,30 +143,37 @@ def render_explorer_page(df: Optional[pd.DataFrame]) -> None:
     elif sort_by == "Lowest Rating" and has_ratings:
         filtered = filtered.sort_values("rating_value", ascending=True, na_position="last")
 
-    # Summary + Export Row
-    info_col, dl_col = st.columns([2.2, 1.0], gap="small")
+    # Filtered Summary Bar + Live Split Meter + Export Button
+    pos_filtered = int((filtered["sentiment"] == "Positive").sum())
+    neg_filtered = int((filtered["sentiment"] == "Negative").sum())
+    labeled_filtered = pos_filtered + neg_filtered
+    pos_share = (pos_filtered / labeled_filtered * 100.0) if labeled_filtered > 0 else 0.0
+    neg_share = (neg_filtered / labeled_filtered * 100.0) if labeled_filtered > 0 else 0.0
+
+    info_col, dl_col = st.columns([2.3, 1.0], gap="small")
     with info_col:
-        pos_filtered = int((filtered["sentiment"] == "Positive").sum())
-        neg_filtered = int((filtered["sentiment"] == "Negative").sum())
         st.markdown(
-            f'<div style="font-size:0.86rem;color:var(--rs-text-sec);padding-top:0.45rem;">'
-            f"Showing <strong style='color:var(--rs-text);'>{len(filtered):,}</strong> of "
-            f"<strong style='color:var(--rs-text);'>{len(active_df):,}</strong> reviews "
-            f"(<span style='color:var(--rs-positive);'>{pos_filtered:,} Positive</span> · "
-            f"<span style='color:var(--rs-negative);'>{neg_filtered:,} Negative</span>)"
-            f"</div>",
+            f"""
+            <div style="padding-top:0.2rem;">
+                <div style="font-size:0.84rem;color:var(--rs-text-sec);">
+                    Showing <strong class="rs-mono" style="color:var(--rs-text);">{len(filtered):,}</strong> of
+                    <strong class="rs-mono" style="color:var(--rs-text);">{len(active_df):,}</strong> reviews &nbsp;·&nbsp;
+                    <span style="color:var(--rs-positive);font-weight:600;">{pos_filtered:,} Positive ({pos_share:.1f}%)</span> &nbsp;·&nbsp;
+                    <span style="color:var(--rs-negative);font-weight:600;">{neg_filtered:,} Negative ({neg_share:.1f}%)</span>
+                </div>
+                <div class="rs-pulse-track" style="height:6px;margin:0.4rem 0 0 0;">
+                    <div style="width:{pos_share:.1f}%;background:var(--rs-positive);"></div>
+                    <div style="width:{neg_share:.1f}%;background:var(--rs-negative);"></div>
+                </div>
+            </div>
+            """,
             unsafe_allow_html=True,
         )
     with dl_col:
         export_cols = [
             c for c in [
-                "review_text",
-                "sentiment",
-                "confidence",
-                "product_name",
-                "rating_value",
-                "review_date",
-                "word_count",
+                "review_text", "sentiment", "confidence",
+                "product_name", "rating_value", "review_date", "word_count",
             ]
             if c in filtered.columns and filtered[c].notna().any()
         ]
@@ -185,7 +183,7 @@ def render_explorer_page(df: Optional[pd.DataFrame]) -> None:
             data=csv_bytes,
             file_name="reviewsense_filtered_reviews.csv",
             mime="text/csv",
-            use_container_width=True,
+            width="stretch",
             disabled=filtered.empty,
         )
 
@@ -215,36 +213,39 @@ def render_explorer_page(df: Optional[pd.DataFrame]) -> None:
                 )
 
         start = (page_num - 1) * page_size
-        page_slice = filtered.iloc[start : start + page_size]
+        page_slice = filtered.iloc[start : start + page_size].reset_index(drop=True)
 
-        for _, row in page_slice.iterrows():
-            date_val = row.get("review_date")
-            date_str = date_val.strftime("%Y-%m-%d") if pd.notna(date_val) else None
-            prod_val = row.get("product_name")
-            prod_str = str(prod_val) if pd.notna(prod_val) and str(prod_val).strip() else None
-            rating_val = row.get("rating_value")
-            conf_val = row.get("confidence") if has_confidence else None
-            render_review_card(
-                review_text=str(row["review_text"]),
-                sentiment=row.get("sentiment"),
-                product=prod_str,
-                date_str=date_str,
-                rating=float(rating_val) if pd.notna(rating_val) else None,
-                word_count=int(row["word_count"]),
-                confidence=float(conf_val) if pd.notna(conf_val) else None,
-            )
+        # Render 2-column responsive card grid
+        for row_idx in range(0, len(page_slice), 2):
+            c_left, c_right = st.columns(2, gap="medium")
+            for col_slot, offset in ((c_left, 0), (c_right, 1)):
+                idx = row_idx + offset
+                if idx >= len(page_slice):
+                    continue
+                row = page_slice.iloc[idx]
+                with col_slot:
+                    date_val = row.get("review_date")
+                    date_str = date_val.strftime("%Y-%m-%d") if pd.notna(date_val) else None
+                    prod_val = row.get("product_name")
+                    prod_str = str(prod_val) if pd.notna(prod_val) and str(prod_val).strip() else None
+                    rating_val = row.get("rating_value")
+                    conf_val = row.get("confidence") if has_confidence else None
+                    render_review_card(
+                        review_text=str(row["review_text"]),
+                        sentiment=row.get("sentiment"),
+                        product=prod_str,
+                        date_str=date_str,
+                        rating=float(rating_val) if pd.notna(rating_val) else None,
+                        word_count=int(row["word_count"]),
+                        confidence=float(conf_val) if pd.notna(conf_val) else None,
+                    )
 
     with tab_table:
         render_section_heading("Dataset Table", "Structured view of filtered customer reviews", "database")
         display_cols = [
             c for c in [
-                "review_text",
-                "sentiment",
-                "confidence",
-                "product_name",
-                "rating_value",
-                "review_date",
-                "word_count",
+                "review_text", "sentiment", "confidence",
+                "product_name", "rating_value", "review_date", "word_count",
             ]
             if c in filtered.columns and filtered[c].notna().any()
         ]
@@ -259,4 +260,4 @@ def render_explorer_page(df: Optional[pd.DataFrame]) -> None:
                 "word_count": "Words",
             }
         )
-        st.dataframe(display_df, use_container_width=True, hide_index=True, height=460)
+        st.dataframe(display_df, width="stretch", hide_index=True, height=460)

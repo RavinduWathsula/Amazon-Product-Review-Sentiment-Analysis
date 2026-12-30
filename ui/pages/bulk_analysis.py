@@ -1,4 +1,4 @@
-"""Bulk Review Analysis page — CSV batch sentiment inference via src/prediction.py."""
+"""Bulk Review Analysis — 3-Step Visual Pipeline for CSV Batch Inference."""
 
 from __future__ import annotations
 
@@ -43,12 +43,44 @@ def _read_uploaded_csv(uploaded_file) -> tuple[Optional[pd.DataFrame], Optional[
     return None, "Could not decode the uploaded CSV file with UTF-8 or Latin-1 encodings."
 
 
+def _render_stepper(step: int) -> None:
+    """Render a 3-step visual workflow indicator (1=Upload, 2=Validate, 3=Results)."""
+    steps = [
+        (1, "Upload CSV", "Drag & drop review file"),
+        (2, "Validate & Map", "Choose review text column"),
+        (3, "Classify & Export", "Inspect charts & download CSV"),
+    ]
+    nodes = []
+    for num, title, sub in steps:
+        if num < step:
+            cls = "rs-step rs-step-done"
+            badge_style = "background:rgba(34,197,94,0.20);color:#22C55E;"
+            badge_txt = "✓"
+        elif num == step:
+            cls = "rs-step rs-step-active"
+            badge_style = "background:linear-gradient(135deg,#8B5CF6,#6366F1);color:#FFFFFF;"
+            badge_txt = str(num)
+        else:
+            cls = "rs-step"
+            badge_style = "background:rgba(148,163,184,0.14);color:var(--rs-text-sec);"
+            badge_txt = str(num)
+
+        nodes.append(
+            f'<div class="{cls}">'
+            f'<span class="rs-step-num" style="{badge_style}">{badge_txt}</span>'
+            f'<div><div style="font-size:0.83rem;line-height:1.2;">{title}</div>'
+            f'<div style="font-size:0.72rem;color:var(--rs-text-muted);">{sub}</div></div>'
+            f"</div>"
+        )
+    st.markdown(f'<div class="rs-stepper">{"".join(nodes)}</div>', unsafe_allow_html=True)
+
+
 def render_bulk_analysis_page(
     model_manager: ModelManager,
     on_record_activity: Callable[[Dict[str, Any]], None],
     theme_mode: str = "dark",
 ) -> None:
-    """Render the CSV drag-and-drop Bulk Review Analysis workflow."""
+    """Render the CSV drag-and-drop Bulk Review Analysis studio."""
     t = get_theme_tokens(theme_mode)
 
     render_page_header(
@@ -70,6 +102,9 @@ def render_bulk_analysis_page(
         )
         return
 
+    res_df: Optional[pd.DataFrame] = st.session_state.get("bulk_results_df")
+    has_results = res_df is not None and not res_df.empty
+
     render_section_heading(
         "Upload Reviews CSV",
         "Drag and drop a CSV file containing a column of customer review text.",
@@ -83,10 +118,11 @@ def render_bulk_analysis_page(
         help="Supported format: .csv with at least one text review column.",
     )
 
-    res_df: Optional[pd.DataFrame] = st.session_state.get("bulk_results_df")
+    active_step = 3 if has_results else (2 if uploaded is not None else 1)
+    _render_stepper(active_step)
 
     if uploaded is None:
-        if res_df is None or res_df.empty:
+        if not has_results:
             render_empty_state(
                 title="No CSV File Uploaded Yet",
                 description=(
@@ -95,7 +131,7 @@ def render_bulk_analysis_page(
                     "and download the labeled CSV."
                 ),
                 icon_name="upload",
-                hint="Supported columns: e.g., review_text, reviewText, Text, review, or comment",
+                hint="Supported columns: e.g., review_text, reviewText, verified_reviews, Text, or comment",
             )
             return
     else:
@@ -144,10 +180,10 @@ def render_bulk_analysis_page(
                 f"""
                 <div class="rs-card" style="padding:0.85rem 1rem;margin-top:0.35rem;">
                     <div style="font-size:0.82rem;color:var(--rs-text-sec);line-height:1.6;">
-                        <strong>File:</strong> {html.escape(uploaded.name)} &nbsp;·&nbsp;
-                        <strong>Rows:</strong> {len(raw_df):,} &nbsp;·&nbsp;
-                        <strong>Valid reviews:</strong> {non_empty_rows:,} &nbsp;·&nbsp;
-                        <strong>Missing/blank:</strong> {missing_rows:,}
+                        <strong>File:</strong> <span class="rs-mono">{html.escape(uploaded.name)}</span> &nbsp;·&nbsp;
+                        <strong>Rows:</strong> <span class="rs-mono">{len(raw_df):,}</span> &nbsp;·&nbsp;
+                        <strong>Valid:</strong> <span class="rs-mono" style="color:var(--rs-positive);">{non_empty_rows:,}</span> &nbsp;·&nbsp;
+                        <strong>Blank:</strong> <span class="rs-mono">{missing_rows:,}</span>
                     </div>
                 </div>
                 """,
@@ -166,7 +202,7 @@ def render_bulk_analysis_page(
             )
 
         render_section_heading("Dataset Preview", "First 10 rows of the uploaded file", "database")
-        st.dataframe(raw_df.head(10), use_container_width=True, hide_index=True)
+        st.dataframe(raw_df.head(10), width="stretch", hide_index=True)
 
         st.markdown('<div style="height:0.5rem;"></div>', unsafe_allow_html=True)
         if st.button(
@@ -198,7 +234,6 @@ def render_bulk_analysis_page(
 
                 preds_df = pd.concat(chunks, ignore_index=True)
 
-                # Preserve all original columns plus standardized original_review & predictions
                 result_df = work_df.copy()
                 if "original_review" not in result_df.columns:
                     result_df["original_review"] = preds_df["original_review"]
@@ -210,7 +245,6 @@ def render_bulk_analysis_page(
 
                 st.session_state["bulk_results_df"] = result_df
                 st.session_state["bulk_source_name"] = uploaded.name
-                res_df = result_df
                 progress.empty()
 
                 pos_n = int((result_df["predicted_sentiment"] == "Positive").sum())
@@ -237,7 +271,7 @@ def render_bulk_analysis_page(
                 progress.empty()
                 st.error(f"Batch analysis failed: {exc}")
 
-    # Display persisted bulk results (remains accessible even after navigating away)
+    # Display persisted bulk results
     res_df = st.session_state.get("bulk_results_df")
     if res_df is not None and not res_df.empty:
         st.markdown('<div style="height:0.85rem;"></div>', unsafe_allow_html=True)
@@ -249,11 +283,8 @@ def render_bulk_analysis_page(
         pos_pct = (pos_n / classified_n * 100.0) if classified_n > 0 else 0.0
         neg_pct = (neg_n / classified_n * 100.0) if classified_n > 0 else 0.0
 
-        avg_conf = (
-            f"{res_df['confidence'].dropna().mean() * 100:.1f}%"
-            if "confidence" in res_df.columns and res_df["confidence"].notna().any()
-            else "N/A"
-        )
+        conf_series = res_df["confidence"].dropna() if "confidence" in res_df.columns else pd.Series(dtype=float)
+        avg_conf = f"{conf_series.mean() * 100:.1f}%" if not conf_series.empty else "N/A"
 
         k1, k2, k3, k4 = st.columns(4, gap="medium")
         with k1:
@@ -265,32 +296,14 @@ def render_bulk_analysis_page(
                 t["accent_primary"],
             )
         with k2:
-            render_kpi_card(
-                "Positive Reviews",
-                f"{pos_n:,}",
-                f"{pos_pct:.1f}% of classified",
-                "thumbs_up",
-                t["positive"],
-            )
+            render_kpi_card("Positive Reviews", f"{pos_n:,}", f"{pos_pct:.1f}% of classified", "thumbs_up", t["positive"])
         with k3:
-            render_kpi_card(
-                "Negative Reviews",
-                f"{neg_n:,}",
-                f"{neg_pct:.1f}% of classified",
-                "thumbs_down",
-                t["negative"],
-            )
+            render_kpi_card("Negative Reviews", f"{neg_n:,}", f"{neg_pct:.1f}% of classified", "thumbs_down", t["negative"])
         with k4:
-            render_kpi_card(
-                "Avg. Confidence",
-                avg_conf,
-                "Model probability (not certainty)",
-                "target",
-                t["accent_cyan"],
-            )
+            render_kpi_card("Avg. Confidence", avg_conf, "Model probability (not certainty)", "target", t["accent_cyan"])
 
         st.markdown('<div style="height:0.85rem;"></div>', unsafe_allow_html=True)
-        c_chart, c_table = st.columns([1, 1.65], gap="medium")
+        c_chart, c_hist = st.columns(2, gap="medium")
 
         with c_chart:
             render_section_heading("Sentiment Distribution Chart", "Predicted Positive vs. Negative split", "activity")
@@ -299,35 +312,58 @@ def render_bulk_analysis_page(
                     go.Pie(
                         labels=["Positive", "Negative"],
                         values=[pos_n, neg_n],
-                        hole=0.60,
-                        marker=dict(colors=[t["positive"], t["negative"]]),
+                        hole=0.64,
+                        marker=dict(
+                            colors=[t["positive"], t["negative"]],
+                            line=dict(color=t["bg_primary"], width=2),
+                        ),
                         textinfo="percent+label",
                         hovertemplate="<b>%{label}</b><br>Count: %{value:,}<br>Share: %{percent}<extra></extra>",
                     )
                 ]
             )
-            apply_plotly_theme(fig, theme_mode, height=320)
-            st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+            apply_plotly_theme(fig, theme_mode, height=300)
+            st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
 
-        with c_table:
-            render_section_heading("Results Table", "Original reviews with predicted sentiment and confidence", "database")
-            display_cols = [
-                c for c in ["original_review", "predicted_sentiment", "confidence", "status"]
-                if c in res_df.columns
-            ]
-            st.dataframe(
-                res_df[display_cols].head(100).rename(
-                    columns={
-                        "original_review": "Original Review",
-                        "predicted_sentiment": "Predicted Sentiment",
-                        "confidence": "Confidence",
-                        "status": "Status",
-                    }
-                ),
-                use_container_width=True,
-                hide_index=True,
-                height=320,
-            )
+        with c_hist:
+            render_section_heading("Confidence Distribution", "Histogram of predicted class probabilities", "target")
+            if not conf_series.empty:
+                fig_h = go.Figure(
+                    data=[
+                        go.Histogram(
+                            x=(conf_series * 100.0),
+                            nbinsx=15,
+                            marker_color=t["accent_primary"],
+                            opacity=0.85,
+                            hovertemplate="Confidence: %{x:.1f}%<br>Reviews: %{y}<extra></extra>",
+                        )
+                    ]
+                )
+                fig_h.update_layout(xaxis_title="Confidence (%)", yaxis_title="Reviews")
+                apply_plotly_theme(fig_h, theme_mode, height=300)
+                st.plotly_chart(fig_h, width="stretch", config={"displayModeBar": False})
+            else:
+                st.info("Confidence scores are not available for this model.")
+
+        st.markdown('<div style="height:0.65rem;"></div>', unsafe_allow_html=True)
+        render_section_heading("Results Table", "Original reviews with predicted sentiment and confidence", "database")
+        display_cols = [
+            c for c in ["original_review", "predicted_sentiment", "confidence", "status"]
+            if c in res_df.columns
+        ]
+        st.dataframe(
+            res_df[display_cols].head(100).rename(
+                columns={
+                    "original_review": "Original Review",
+                    "predicted_sentiment": "Predicted Sentiment",
+                    "confidence": "Confidence",
+                    "status": "Status",
+                }
+            ),
+            width="stretch",
+            hide_index=True,
+            height=330,
+        )
 
         csv_bytes = res_df.to_csv(index=False).encode("utf-8")
         source_stem = st.session_state.get("bulk_source_name", "reviews").rsplit(".", 1)[0]

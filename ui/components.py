@@ -1,4 +1,4 @@
-"""Reusable UI components for ReviewSense AI."""
+"""Reusable executive SaaS UI components for ReviewSense AI."""
 
 from __future__ import annotations
 
@@ -10,25 +10,30 @@ import streamlit as st
 from ui.icons import render_icon
 from ui.styles import get_theme_tokens
 
-NAV_ITEMS: List[Tuple[str, str, str]] = [
-    ("Overview", "overview", "Overview"),
-    ("AI Review Analyzer", "sparkles", "AI Review Analyzer"),
-    ("Bulk Analysis", "upload", "Bulk Analysis"),
-    ("Sentiment Explorer", "search", "Sentiment Explorer"),
-    ("Model Performance", "gauge", "Model Performance"),
-    ("Business Insights", "lightbulb", "Business Insights"),
-    ("About Project", "info", "About Project"),
+NAV_GROUPS: List[Tuple[str, List[Tuple[str, str]]]] = [
+    (
+        "Intelligence",
+        [
+            ("Overview", "Overview"),
+            ("AI Review Analyzer", "AI Review Analyzer"),
+            ("Bulk Analysis", "Bulk Analysis"),
+        ],
+    ),
+    (
+        "Analytics",
+        [
+            ("Sentiment Explorer", "Sentiment Explorer"),
+            ("Business Insights", "Business Insights"),
+        ],
+    ),
+    (
+        "Machine Learning",
+        [
+            ("Model Performance", "Model Performance"),
+            ("About Project", "About Project"),
+        ],
+    ),
 ]
-
-NAV_LABELS_WITH_ICONS: Dict[str, str] = {
-    "Overview": "Overview",
-    "AI Review Analyzer": "AI Review Analyzer",
-    "Bulk Analysis": "Bulk Analysis",
-    "Sentiment Explorer": "Sentiment Explorer",
-    "Model Performance": "Model Performance",
-    "Business Insights": "Business Insights",
-    "About Project": "About Project",
-}
 
 
 def render_sidebar(
@@ -38,12 +43,12 @@ def render_sidebar(
     dataset_ready: bool,
     dataset_count: int = 0,
 ) -> Tuple[str, str]:
-    """Render the collapsible brand sidebar with navigation, status, theme switcher, and footer."""
+    """Render the collapsible brand sidebar with grouped navigation, live status, theme switcher, and footer."""
     selected_page = active_page
     selected_theme = theme_mode
 
     with st.sidebar:
-        logo_svg = render_icon("logo", size=36)
+        logo_svg = render_icon("logo", size=34)
         st.markdown(
             f"""
             <div class="rs-brand">
@@ -57,60 +62,48 @@ def render_sidebar(
             unsafe_allow_html=True,
         )
 
-        st.markdown(
-            '<div style="font-size:0.70rem;font-weight:700;text-transform:uppercase;'
-            'letter-spacing:0.08em;color:var(--rs-text-muted);margin:0.2rem 0 0.45rem 0.25rem;">'
-            "Workspace</div>",
-            unsafe_allow_html=True,
-        )
+        for group_title, items in NAV_GROUPS:
+            st.markdown(
+                f'<div class="rs-nav-group">{html.escape(group_title)}</div>',
+                unsafe_allow_html=True,
+            )
+            for key, label in items:
+                is_active = key == active_page
+                btn_type = "primary" if is_active else "secondary"
+                prefix = "▸ " if is_active else "   "
+                if st.button(
+                    f"{prefix}{label}",
+                    key=f"nav_{key}",
+                    type=btn_type,
+                    width="stretch",
+                ):
+                    selected_page = key
 
-        for key, _icon_name, label in NAV_ITEMS:
-            is_active = key == active_page
-            btn_type = "primary" if is_active else "secondary"
-            prefix = "▸ " if is_active else "   "
-            if st.button(
-                f"{prefix}{label}",
-                key=f"nav_{key}",
-                type=btn_type,
-                use_container_width=True,
-            ):
-                selected_page = key
-
-        st.markdown('<div style="height:0.75rem;"></div>', unsafe_allow_html=True)
+        st.markdown('<div style="height:0.5rem;"></div>', unsafe_allow_html=True)
 
         # System Readiness Panel
         model_dot = "#22C55E" if model_ready else "#F59E0B"
+        model_dot_cls = "rs-dot rs-dot-live" if model_ready else "rs-dot"
         model_status = "Ready" if model_ready else "Not Loaded"
-        data_dot = "#22C55E" if dataset_ready else "#94A3B8"
+        data_dot = "#22D3EE" if dataset_ready else "#94A3B8"
         data_status = f"{dataset_count:,} rows" if dataset_ready else "Empty"
 
         st.markdown(
             f"""
-            <div style="font-size:0.70rem;font-weight:700;text-transform:uppercase;
-                        letter-spacing:0.08em;color:var(--rs-text-muted);margin:0 0 0.4rem 0.25rem;">
-                System Status
-            </div>
+            <div class="rs-nav-group">System Telemetry</div>
             <div class="rs-status-pill">
-                <span><span class="rs-dot" style="background:{model_dot};"></span>ML Model</span>
-                <strong style="color:var(--rs-text);">{model_status}</strong>
+                <span><span class="{model_dot_cls}" style="background:{model_dot};"></span>ML Pipeline</span>
+                <strong class="rs-mono" style="color:var(--rs-text);">{model_status}</strong>
             </div>
             <div class="rs-status-pill">
                 <span><span class="rs-dot" style="background:{data_dot};"></span>Dataset</span>
-                <strong style="color:var(--rs-text);">{data_status}</strong>
+                <strong class="rs-mono" style="color:var(--rs-text);">{data_status}</strong>
             </div>
             """,
             unsafe_allow_html=True,
         )
 
-        st.markdown('<div style="height:0.55rem;"></div>', unsafe_allow_html=True)
-
-        # Theme Switcher
-        st.markdown(
-            '<div style="font-size:0.70rem;font-weight:700;text-transform:uppercase;'
-            'letter-spacing:0.08em;color:var(--rs-text-muted);margin:0 0 0.35rem 0.25rem;">'
-            "Appearance</div>",
-            unsafe_allow_html=True,
-        )
+        st.markdown('<div class="rs-nav-group">Appearance</div>', unsafe_allow_html=True)
         theme_choice = st.radio(
             "Theme",
             options=["Dark", "Light"],
@@ -121,13 +114,12 @@ def render_sidebar(
         )
         selected_theme = "light" if theme_choice == "Light" else "dark"
 
-        # Sidebar Footer
         st.markdown(
             """
             <div class="rs-sidebar-footer">
-                <div style="font-weight:600;color:var(--rs-text-sec);">ReviewSense AI v1.0</div>
-                <div>Amazon Product Review Sentiment Intelligence</div>
-                <div style="margin-top:0.25rem;opacity:0.8;">Week 3 ML Internship Platform</div>
+                <div style="font-weight:700;color:var(--rs-text-sec);">ReviewSense AI &middot; v1.0</div>
+                <div>Amazon Sentiment Intelligence</div>
+                <div style="margin-top:0.2rem;opacity:0.8;">Codomax Digital Solutions &middot; Week 3</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -143,7 +135,7 @@ def render_page_header(
     model_ready: Optional[bool] = None,
     model_name: Optional[str] = None,
 ) -> None:
-    """Render a polished SaaS top header with ReviewSense AI logo text, title, description, and model status."""
+    """Render a polished SaaS top bar with logo mark, title, subtitle, and live model status."""
     status_state = st.session_state.get("rs_model_status", {})
     is_ready = status_state.get("ready", False) if model_ready is None else model_ready
     active_model = status_state.get("name", "Not Loaded") if model_name is None else model_name
@@ -161,6 +153,7 @@ def render_page_header(
 
     pill_cls = "rs-model-pill-ready" if is_ready else "rs-model-pill-idle"
     dot_color = "#22C55E" if is_ready else "#F59E0B"
+    dot_cls = "rs-dot rs-dot-live" if is_ready else "rs-dot"
     pill_text = f"Model Active · {html.escape(str(active_model))}" if is_ready else "Model Status · Not Loaded"
     logo_svg = render_icon("logo", size=20)
 
@@ -174,7 +167,7 @@ def render_page_header(
                 <p class="rs-page-subtitle">{html.escape(subtitle)}</p>
             </div>
             <div class="rs-model-pill {pill_cls}">
-                <span class="rs-dot" style="background:{dot_color};margin-right:0;"></span>
+                <span class="{dot_cls}" style="background:{dot_color};margin-right:0;"></span>
                 <span>{pill_text}</span>
             </div>
         </div>
@@ -190,14 +183,14 @@ def render_kpi_card(
     icon_name: str,
     accent: str = "#8B5CF6",
 ) -> None:
-    """Render an animated glass KPI card with Lucide-style SVG icon."""
-    icon_svg = render_icon(icon_name, size=19, color=accent)
+    """Render an executive glass KPI card with top accent hairline and tabular numerals."""
+    icon_svg = render_icon(icon_name, size=18, color=accent)
     st.markdown(
         f"""
-        <div class="rs-kpi-card">
+        <div class="rs-kpi-card" style="border-top:2px solid {accent};">
             <div class="rs-kpi-top">
                 <span class="rs-kpi-label">{html.escape(label)}</span>
-                <div class="rs-kpi-icon" style="background:{accent}1F;border:1px solid {accent}44;">
+                <div class="rs-kpi-icon" style="background:{accent}1D;border:1px solid {accent}44;">
                     {icon_svg}
                 </div>
             </div>
@@ -233,7 +226,7 @@ def render_empty_state(
     hint_html = (
         f'<div style="margin-top:0.9rem;display:inline-block;padding:0.42rem 0.9rem;'
         f'border-radius:999px;background:rgba(34,211,238,0.10);border:1px solid rgba(34,211,238,0.28);'
-        f'font-size:0.80rem;color:var(--rs-cyan);">{html.escape(hint)}</div>'
+        f'font-size:0.79rem;color:var(--rs-cyan);">{html.escape(hint)}</div>'
         if hint
         else ""
     )
@@ -268,38 +261,46 @@ def render_review_card(
     word_count: Optional[int] = None,
     confidence: Optional[float] = None,
 ) -> None:
-    """Render a structured review card for the Sentiment Explorer (real metadata only)."""
+    """Render a sleek review card with sentiment border accent, star glyphs, and real metadata."""
     badge = render_sentiment_badge(sentiment)
     safe_text = html.escape(review_text)
-    if len(safe_text) > 420:
-        safe_text = safe_text[:417] + "..."
+    if len(safe_text) > 360:
+        safe_text = safe_text[:357] + "..."
+
+    border_color = (
+        "#22C55E" if sentiment == "Positive"
+        else "#F43F5E" if sentiment == "Negative"
+        else "#22D3EE"
+    )
 
     conf_badge = ""
     if confidence is not None and confidence == confidence:
         conf_badge = (
             f'<span class="rs-badge rs-badge-info">'
-            f"Confidence: {confidence * 100:.1f}%</span>"
+            f"Conf: {confidence * 100:.1f}%</span>"
         )
 
     meta_parts: List[str] = []
+    if rating is not None and rating == rating:
+        filled = max(0, min(5, int(round(rating))))
+        stars = "★" * filled + "☆" * (5 - filled)
+        meta_parts.append(f'<span style="color:#FBBF24;letter-spacing:1px;">{stars}</span>')
     if product:
         meta_parts.append(f"<span><strong>Product:</strong> {html.escape(str(product))}</span>")
-    if rating is not None and rating == rating:
-        meta_parts.append(f"<span><strong>Rating:</strong> {rating:.1f} / 5</span>")
     if date_str:
         meta_parts.append(f"<span><strong>Date:</strong> {html.escape(date_str)}</span>")
     if word_count is not None:
-        meta_parts.append(f"<span><strong>Length:</strong> {word_count} words</span>")
+        meta_parts.append(f'<span class="rs-mono">{word_count}w</span>')
 
     meta_html = "".join(meta_parts)
     st.markdown(
         f"""
-        <div class="rs-review-card">
-            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">
+        <div class="rs-review-card" style="border-left:3px solid {border_color};">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.45rem;">
                 {badge}
                 {conf_badge}
             </div>
-            <div class="rs-review-text">{safe_text}</div>
+            <div class="rs-review-text">&ldquo;{safe_text}&rdquo;</div>
             <div class="rs-review-meta">{meta_html}</div>
         </div>
         """,
@@ -320,7 +321,7 @@ def render_prediction_result_card(
     is_pos = sentiment == "Positive"
     banner_cls = "rs-result-pos" if is_pos else "rs-result-neg"
     color = t["positive"] if is_pos else t["negative"]
-    icon_svg = render_icon("thumbs_up" if is_pos else "thumbs_down", size=28, color=color)
+    icon_svg = render_icon("thumbs_up" if is_pos else "thumbs_down", size=26, color=color)
 
     conf_html = ""
     if confidence is not None:
@@ -328,45 +329,45 @@ def render_prediction_result_card(
         pos_p = probabilities.get("Positive", 0.0) * 100.0
         neg_p = probabilities.get("Negative", 0.0) * 100.0
         conf_html = f"""
-        <div style="margin-top:1rem;">
-            <div style="display:flex;justify-content:space-between;font-size:0.84rem;color:var(--rs-text-sec);">
-                <span>Model Confidence</span>
-                <strong style="color:{color};font-size:0.95rem;">{pct:.1f}%</strong>
+        <div style="margin-top:0.95rem;">
+            <div style="display:flex;justify-content:space-between;font-size:0.82rem;color:var(--rs-text-sec);">
+                <span>Predicted Class Probability</span>
+                <strong class="rs-mono" style="color:{color};font-size:0.94rem;">{pct:.1f}%</strong>
             </div>
             <div class="rs-conf-track">
                 <div class="rs-conf-fill" style="width:{pct:.1f}%;background:linear-gradient(90deg,{color},{t['accent_cyan']});"></div>
             </div>
-            <div style="display:flex;justify-content:space-between;font-size:0.76rem;color:var(--rs-text-muted);margin-top:0.45rem;">
-                <span>Positive probability: {pos_p:.1f}%</span>
-                <span>Negative probability: {neg_p:.1f}%</span>
+            <div class="rs-mono" style="display:flex;justify-content:space-between;font-size:0.74rem;color:var(--rs-text-muted);margin-top:0.42rem;">
+                <span>Positive: {pos_p:.1f}%</span>
+                <span>Negative: {neg_p:.1f}%</span>
             </div>
         </div>
         """
     else:
         conf_html = (
-            '<div style="margin-top:0.85rem;font-size:0.82rem;color:var(--rs-text-sec);">'
+            '<div style="margin-top:0.8rem;font-size:0.81rem;color:var(--rs-text-sec);">'
             "Confidence probability is not exposed by this estimator.</div>"
         )
 
     st.markdown(
         f"""
         <div class="rs-result-banner {banner_cls}">
-            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.8rem;">
-                <div style="display:flex;align-items:center;gap:0.95rem;">
-                    <div style="width:52px;height:52px;border-radius:14px;background:{color}22;
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;">
+                <div style="display:flex;align-items:center;gap:0.85rem;">
+                    <div style="width:48px;height:48px;border-radius:13px;background:{color}22;
                                 border:1px solid {color}55;display:flex;align-items:center;justify-content:center;">
                         {icon_svg}
                     </div>
                     <div>
-                        <div style="font-size:0.76rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--rs-text-sec);font-weight:600;">
-                            Predicted Customer Sentiment
+                        <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--rs-text-sec);font-weight:700;">
+                            Predicted Sentiment
                         </div>
-                        <div style="font-size:1.75rem;font-weight:800;color:{color};letter-spacing:-0.02em;line-height:1.15;">
+                        <div style="font-family:'Plus Jakarta Sans',sans-serif;font-size:1.68rem;font-weight:800;color:{color};letter-spacing:-0.02em;line-height:1.15;">
                             {sentiment.upper()}
                         </div>
                     </div>
                 </div>
-                <div style="text-align:right;font-size:0.78rem;color:var(--rs-text-sec);">
+                <div class="rs-mono" style="text-align:right;font-size:0.75rem;color:var(--rs-text-sec);line-height:1.55;">
                     <div><strong>Model:</strong> {html.escape(model_name)}</div>
                     <div><strong>Latency:</strong> {latency_ms:.1f} ms</div>
                 </div>
